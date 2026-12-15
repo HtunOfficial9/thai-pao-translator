@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information saved upon Google sign-in.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "lastLoginAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email"]
+    },
+    "TranslationHistory": {
+      "title": "TranslationHistory",
+      "description": "Saved translation record synchronized to the user account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "sourceLang": { "type": "string", "enum": ["th", "pao", "my", "shn"] },
+        "targetLang": { "type": "string", "enum": ["th", "pao", "my", "shn"] },
+        "sourceText": { "type": "string", "maxLength": 2500 },
+        "translatedText": { "type": "string", "maxLength": 6000 },
+        "phonetic": { "type": "string", "maxLength": 6000 },
+        "tone": { "type": "string", "enum": ["polite", "natural", "casual"] },
+        "createdAt": { "type": "number" },
+        "favorite": { "type": "boolean" }
+      },
+      "required": ["userId", "sourceLang", "targetLang", "sourceText", "translatedText", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profile document owned by the authenticated user."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "TranslationHistory" },
+      "description": "Personal translation history records belonging to the user."
+    }
+  }
+}

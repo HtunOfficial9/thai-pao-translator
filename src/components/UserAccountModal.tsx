@@ -1,0 +1,246 @@
+import React from "react";
+import { User } from "firebase/auth";
+import {
+  X,
+  LogIn,
+  LogOut,
+  Cloud,
+  CheckCircle2,
+  ShieldCheck,
+  History,
+  Sparkles,
+  Loader2,
+} from "lucide-react";
+
+interface UserAccountModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  user: User | null;
+  authReady: boolean;
+  cloudHistoryCount: number;
+  onLogin: () => Promise<void>;
+  onLogout: () => Promise<void>;
+  onViewHistory: () => void;
+}
+
+export const UserAccountModal: React.FC<UserAccountModalProps> = ({
+  isOpen,
+  onClose,
+  user,
+  authReady,
+  cloudHistoryCount,
+  onLogin,
+  onLogout,
+  onViewHistory,
+}) => {
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const handleSignIn = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await onLogin();
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || "Google Login မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားကြည့်ပါ။");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await onLogout();
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || "Logout မအောင်မြင်ပါ။");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="User Account"
+    >
+      <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <Cloud className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Google အကောင့်နှင့် ဒေတာ
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Cloud Sync &amp; Backup
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-5 space-y-4">
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs">
+              {error}
+            </div>
+          )}
+
+          {user ? (
+            <div className="space-y-4">
+              {/* Profile Card */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center gap-3.5">
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || "User"}
+                    className="w-12 h-12 rounded-full ring-2 ring-emerald-500/30 object-cover"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-lg shadow-inner">
+                    {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+                      {user.displayName || "Google အသုံးပြုသူ"}
+                    </span>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {user.email}
+                  </p>
+                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    Cloud စင့်ခ် ဖြစ်နေပါပြီ
+                  </span>
+                </div>
+              </div>
+
+              {/* Data Status */}
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/40">
+                  <span className="block text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                    {cloudHistoryCount}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    သိမ်းထားသော ဘာသာပြန်
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/40">
+                  <div className="flex items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span className="text-sm font-bold">စိတ်ချရ</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    အလိုအလျောက် သိမ်းဆည်း
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onViewHistory();
+                  }}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition-colors border border-emerald-200 dark:border-emerald-800"
+                >
+                  <History className="w-4 h-4" />
+                  <span>မှတ်တမ်းနှင့် ဒေတာများ ကြည့်မည်</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={loading}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <LogOut className="w-4 h-4 text-slate-500" />
+                  )}
+                  <span>အကောင့်မှ ထွက်မည် (Sign Out)</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4 text-center">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
+                <Cloud className="w-7 h-7" />
+              </div>
+
+              <div className="space-y-1">
+                <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Google အကောင့်ဖြင့် ဝင်ရောက်ပါ
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed px-2">
+                  Google အကောင့်ဖြင့် ဝင်ရောက်ထားပါက သင် ဘာသာပြန်ထားသော စာများနှင့် မှတ်တမ်းများကို ဖုန်းလဲသည့်အခါဖြစ်စေ၊ ကွန်ပျူတာမှဖြစ်စေ အချိန်မရွေး ပြန်လည်ကြည့်ရှုနိုင်မည် ဖြစ်ပါသည်။
+                </p>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  disabled={loading}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-bold flex items-center justify-center gap-2.5 transition-all shadow-md shadow-emerald-600/25 disabled:opacity-60"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <svg className="w-4 h-4" viewBox="0 0 24 24">
+                      <path
+                        fill="currentColor"
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                      />
+                      <path
+                        fill="currentColor"
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                      />
+                      <path
+                        fill="currentColor"
+                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                      />
+                      <path
+                        fill="currentColor"
+                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                      />
+                    </svg>
+                  )}
+                  <span>Sign in with Google</span>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                <span>လုံခြုံစိတ်ချရသော Firebase စနစ်</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
