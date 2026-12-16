@@ -14,6 +14,7 @@ import {
   Eraser,
   ExternalLink,
   Info,
+  KeyRound,
   Loader2,
   Mail,
   Menu,
@@ -27,8 +28,11 @@ import {
   Sun,
   Trash2,
   Type as TypeIcon,
+  Users,
   X,
 } from "lucide-react";
+import { AdminDashboardModal } from "./components/AdminDashboardModal";
+import { ApkAuthBridgeView } from "./components/ApkAuthBridgeView";
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
 import { LanguageSelectModal } from "./components/LanguageSelectModal";
 import { ThemeDisplayPicker } from "./components/ThemeDisplayPicker";
@@ -162,10 +166,13 @@ export default function App() {
     user,
     authReady,
     isLoggedIn,
+    isAdmin,
     cloudHistory,
     isSyncing,
+    isHandlingDeepLink,
     authError,
     loginWithGoogle,
+    loginWithApkCode,
     logout,
     saveHistoryToCloud,
     deleteHistoryFromCloud,
@@ -173,15 +180,19 @@ export default function App() {
   } = useFirebaseAuth();
 
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isLoggingInGate, setIsLoggingInGate] = useState(false);
   const [gateError, setGateError] = useState<string | null>(null);
-  const [isGuestMode, setIsGuestMode] = useState<boolean>(() => {
+  const [showGateCodeInput, setShowGateCodeInput] = useState(false);
+  const [gateLoginCode, setGateLoginCode] = useState("");
+
+  useEffect(() => {
     try {
-      return localStorage.getItem("thaipao_guest_session") === "true";
+      localStorage.removeItem("thaipao_guest_session");
     } catch {
-      return false;
+      // Ignore storage error
     }
-  });
+  }, []);
 
   const [phraseFilter, setPhraseFilter] = useState<(typeof PHRASE_CATEGORIES)[number]>("All");
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -558,20 +569,30 @@ export default function App() {
   const sourceLabel = getLangName(sourceLang);
   const targetLabel = getLangName(targetLang);
 
-  if (!authReady) {
+  const isApkAuthBridge =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("apk_auth") === "1";
+
+  if (isApkAuthBridge) {
+    return <ApkAuthBridgeView />;
+  }
+
+  if (!authReady || isHandlingDeepLink) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F6F8F9] dark:bg-slate-950">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin" />
           <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-            Thai-PaO သို့ ဝင်ရောက်နေပါသည်...
+            {isHandlingDeepLink
+              ? "Google အကောင့် ချိတ်ဆက်နေပါသည်..."
+              : "Thai-PaO သို့ ဝင်ရောက်နေပါသည်..."}
           </p>
         </div>
       </div>
     );
   }
 
-  if (!user && !isGuestMode) {
+  if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-[#F6F8F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6 text-center animate-in fade-in zoom-in-95 duration-300">
@@ -584,7 +605,9 @@ export default function App() {
               Thai-PaO Translator
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              ဘာသာပြန်မှတ်တမ်းများနှင့် ဒေတာများကို သိမ်းဆည်းထားနိုင်ရန် Google အကောင့်ဖြင့် ဝင်ရောက်ပေးပါ။
+              {IS_NATIVE_ANDROID
+                ? "အက်ပ်ကို အသုံးပြုရန် မိမိ၏ Google (Gmail) အကောင့်ဖြင့် ဦးစွာ ဝင်ရောက်ပေးပါ (Chrome တွင် အကောင့်ရွေးပြီးပါက App ထဲသို့ အလိုအလျောက် ပြန်ဝင်လာပါမည်)။"
+                : "အက်ပ်ကို အသုံးပြုရန် မိမိ၏ Google (Gmail) အကောင့်ဖြင့် ဦးစွာ ဝင်ရောက်ပေးပါ။"}
             </p>
           </div>
 
@@ -637,18 +660,53 @@ export default function App() {
               <span>{isLoggingInGate ? "ဝင်ရောက်နေပါသည်..." : "Sign in with Google"}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  localStorage.setItem("thaipao_guest_session", "true");
-                } catch {}
-                setIsGuestMode(true);
-              }}
-              className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center justify-center transition-colors"
-            >
-              အကောင့်မပါဘဲ ဆက်သွားမည် (Continue as Guest)
-            </button>
+            {IS_NATIVE_ANDROID && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowGateCodeInput((v) => !v)}
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                >
+                  <KeyRound className="w-3 h-3" />
+                  <span>Login Code ထည့်၍ ဝင်မည်</span>
+                </button>
+
+                {showGateCodeInput && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!gateLoginCode.trim()) return;
+                      setIsLoggingInGate(true);
+                      setGateError(null);
+                      try {
+                        await loginWithApkCode(gateLoginCode);
+                        setGateLoginCode("");
+                      } catch (err: any) {
+                        setGateError(err?.message || "Login ကုဒ် မမှန်ကန်ပါ။");
+                      } finally {
+                        setIsLoggingInGate(false);
+                      }
+                    }}
+                    className="mt-2 space-y-2"
+                  >
+                    <input
+                      type="text"
+                      value={gateLoginCode}
+                      onChange={(e) => setGateLoginCode(e.target.value)}
+                      placeholder="Chrome မှ Copy ကူးထားသော Code ထည့်ပါ"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isLoggingInGate || !gateLoginCode.trim()}
+                      className="w-full min-h-[38px] rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      Verify &amp; Sign In
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
 
           <p className="text-[11px] text-slate-400">
@@ -793,38 +851,53 @@ export default function App() {
               {/* Google Account Card */}
               <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 shadow-sm">
                 {user ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {user.photoURL ? (
-                        <img
-                          src={user.photoURL}
-                          alt={user.displayName || "User"}
-                          className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/40"
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
-                          {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {user.photoURL ? (
+                          <img
+                            src={user.photoURL}
+                            alt={user.displayName || "User"}
+                            className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/40"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                            {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                            {user.displayName || "Google အသုံးပြုသူ"}
+                          </span>
+                          <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
+                            Cloud ဒေတာ စင့်ခ်ပြီး ({cloudHistory.length})
+                          </span>
                         </div>
-                      )}
-                      <div className="min-w-0">
-                        <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                          {user.displayName || "Google အသုံးပြုသူ"}
-                        </span>
-                        <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                          Cloud ဒေတာ စင့်ခ်ပြီး ({cloudHistory.length})
-                        </span>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          setIsAccountModalOpen(true);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0 hover:bg-emerald-50 shadow-xs"
+                      >
+                        အကောင့်
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        setIsAccountModalOpen(true);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0 hover:bg-emerald-50 shadow-xs"
-                    >
-                      အကောင့်
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          setIsAdminModalOpen(true);
+                        }}
+                        className="w-full min-h-[34px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>Admin · Login ဝင်သူနှင့် ဒေတာကြည့်မည်</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -2048,13 +2121,22 @@ export default function App() {
         onClose={() => setIsAccountModalOpen(false)}
         user={user}
         authReady={authReady}
+        isAdmin={isAdmin}
         cloudHistoryCount={cloudHistory.length}
         onLogin={loginWithGoogle}
+        onLoginWithCode={loginWithApkCode}
         onLogout={logout}
         onViewHistory={() => {
           setActiveSection("history");
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
+        onOpenAdmin={() => setIsAdminModalOpen(true)}
+      />
+
+      <AdminDashboardModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        isAdmin={isAdmin}
       />
     </div>
   );

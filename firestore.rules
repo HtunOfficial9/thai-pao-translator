@@ -1,9 +1,68 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default Deny
+    // Global Safety Net - Default Deny
     match /{document=**} {
       allow read, write: if false;
+    }
+
+    // Reusable Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'htunofficial9@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'lastLoginAt', 'platform']) &&
+        data.uid is string && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.email is string && data.email.size() <= 150 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40)) &&
+        (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 40)) &&
+        (!('platform' in data) || (data.platform is string && data.platform in ['web', 'android']));
+    }
+
+    function isValidHistoryItem(data) {
+      return data.keys().hasAll(['userId', 'sourceLang', 'targetLang', 'sourceText', 'translatedText', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'mode', 'sourceLang', 'targetLang', 'sourceText', 'detectedLanguage', 'translatedText', 'phonetic', 'wordBreakdown', 'culturalNote', 'tone', 'createdAt', 'favorite']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        (!('id' in data) || isValidId(data.id)) &&
+        (!('mode' in data) || (data.mode is string && data.mode in ['text', 'image', 'voice'])) &&
+        data.sourceLang is string && data.sourceLang in ['th', 'pao', 'my', 'shn'] &&
+        data.targetLang is string && data.targetLang in ['th', 'pao', 'my', 'shn'] &&
+        data.sourceText is string && data.sourceText.size() <= 2500 &&
+        (!('detectedLanguage' in data) || (data.detectedLanguage is string && data.detectedLanguage.size() <= 100)) &&
+        data.translatedText is string && data.translatedText.size() <= 6000 &&
+        (!('phonetic' in data) || (data.phonetic is string && data.phonetic.size() <= 6000)) &&
+        (!('wordBreakdown' in data) || (data.wordBreakdown is list && data.wordBreakdown.size() <= 30)) &&
+        (!('culturalNote' in data) || (data.culturalNote is string && data.culturalNote.size() <= 2000)) &&
+        (!('tone' in data) || (data.tone is string && data.tone in ['polite', 'natural', 'casual'])) &&
+        data.createdAt is number &&
+        (!('favorite' in data) || data.favorite is bool);
     }
 
     // Health check endpoint for connection verification
@@ -12,21 +71,31 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // User profile documents
+    // User profile documents (Owner & Admin access)
     match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow create, update: if request.auth != null &&
-                               request.auth.uid == userId &&
-                               request.resource.data.uid == userId;
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'createdAt', 'lastLoginAt', 'platform']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
       // User translation history subcollection
       match /history/{historyId} {
-        allow read: if request.auth != null && request.auth.uid == userId;
-        allow create, update: if request.auth != null &&
-                                 request.auth.uid == userId &&
-                                 request.resource.data.userId == userId;
-        allow delete: if request.auth != null && request.auth.uid == userId;
+        allow get: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isSignedIn() && userId == request.auth.uid && resource.data.userId == request.auth.uid) ||
+          isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(historyId) && isOwner(userId) && isValidHistoryItem(incoming());
+        allow update: if isValidId(userId) && isValidId(historyId) && isOwner(userId) &&
+                         isValidHistoryItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'sourceLang', 'targetLang', 'sourceText', 'detectedLanguage', 'translatedText', 'phonetic', 'wordBreakdown', 'culturalNote', 'tone', 'favorite']);
+        allow delete: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
       }
     }
   }

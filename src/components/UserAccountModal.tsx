@@ -1,8 +1,8 @@
 import React from "react";
+import { Capacitor } from "@capacitor/core";
 import { User } from "firebase/auth";
 import {
   X,
-  LogIn,
   LogOut,
   Cloud,
   CheckCircle2,
@@ -10,6 +10,8 @@ import {
   History,
   Sparkles,
   Loader2,
+  Users,
+  KeyRound,
 } from "lucide-react";
 
 interface UserAccountModalProps {
@@ -17,24 +19,32 @@ interface UserAccountModalProps {
   onClose: () => void;
   user: User | null;
   authReady: boolean;
+  isAdmin?: boolean;
   cloudHistoryCount: number;
   onLogin: () => Promise<unknown>;
+  onLoginWithCode?: (code: string) => Promise<unknown>;
   onLogout: () => Promise<void>;
   onViewHistory: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   isOpen,
   onClose,
   user,
-  authReady,
+  isAdmin = false,
   cloudHistoryCount,
   onLogin,
+  onLoginWithCode,
   onLogout,
   onViewHistory,
+  onOpenAdmin,
 }) => {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [showCodeInput, setShowCodeInput] = React.useState(false);
+  const [loginCode, setLoginCode] = React.useState("");
+  const isNative = Capacitor.isNativePlatform();
 
   if (!isOpen) return null;
 
@@ -42,10 +52,31 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      await onLogin();
+      const signedInUser = await onLogin();
+      if (signedInUser) {
+        onClose();
+      }
+    } catch (err: any) {
+      setError(
+        err?.message || "Google Login မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားကြည့်ပါ။"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onLoginWithCode || !loginCode.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await onLoginWithCode(loginCode);
+      setLoginCode("");
+      setShowCodeInput(false);
       onClose();
     } catch (err: any) {
-      setError(err?.message || "Google Login မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားကြည့်ပါ။");
+      setError(err?.message || "Login ကုဒ် မမှန်ကန်ပါ။");
     } finally {
       setLoading(false);
     }
@@ -116,7 +147,9 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                   />
                 ) : (
                   <div className="w-12 h-12 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-lg shadow-inner">
-                    {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
+                    {(user.displayName || user.email || "U")
+                      .charAt(0)
+                      .toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
@@ -158,6 +191,20 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
               </div>
 
               <div className="space-y-2 pt-1">
+                {isAdmin && onOpenAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenAdmin();
+                    }}
+                    className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>Admin · Login ဝင်သူများနှင့် ဒေတာကြည့်မည်</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -196,11 +243,13 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                   Google အကောင့်ဖြင့် ဝင်ရောက်ပါ
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed px-2">
-                  Google အကောင့်ဖြင့် ဝင်ရောက်ထားပါက သင် ဘာသာပြန်ထားသော စာများနှင့် မှတ်တမ်းများကို ဖုန်းလဲသည့်အခါဖြစ်စေ၊ ကွန်ပျူတာမှဖြစ်စေ အချိန်မရွေး ပြန်လည်ကြည့်ရှုနိုင်မည် ဖြစ်ပါသည်။
+                  {isNative
+                    ? "Chrome Browser မှတစ်ဆင့် Google အကောင့် ရွေးချယ်ပြီးပါက အလိုအလျောက် App ထဲ ပြန်ဝင်လာပါမည်။"
+                    : "Google အကောင့်ဖြင့် ဝင်ရောက်ထားပါက သင် ဘာသာပြန်ထားသော စာများနှင့် မှတ်တမ်းများကို အချိန်မရွေး ပြန်လည်ကြည့်ရှုနိုင်မည် ဖြစ်ပါသည်။"}
                 </p>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-1 space-y-2.5">
                 <button
                   type="button"
                   onClick={handleSignIn}
@@ -231,6 +280,38 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                   )}
                   <span>Sign in with Google</span>
                 </button>
+
+                {isNative && onLoginWithCode && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowCodeInput((v) => !v)}
+                      className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      <span>Login Code ဖြင့် ဝင်မည်</span>
+                    </button>
+
+                    {showCodeInput && (
+                      <form onSubmit={handleCodeSubmit} className="mt-2 space-y-2">
+                        <input
+                          type="text"
+                          value={loginCode}
+                          onChange={(e) => setLoginCode(e.target.value)}
+                          placeholder="Chrome မှ Copy ကူးထားသော Code ထည့်ပါ"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                        />
+                        <button
+                          type="submit"
+                          disabled={loading || !loginCode.trim()}
+                          className="w-full min-h-[38px] rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold disabled:opacity-50"
+                        >
+                          Verify &amp; Sign In
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">

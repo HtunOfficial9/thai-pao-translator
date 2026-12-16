@@ -10,7 +10,8 @@
         "email": { "type": "string", "maxLength": 150 },
         "photoURL": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "maxLength": 40 },
-        "lastLoginAt": { "type": "string", "maxLength": 40 }
+        "lastLoginAt": { "type": "string", "maxLength": 40 },
+        "platform": { "type": "string", "enum": ["web", "android"] }
       },
       "required": ["uid", "email"]
     },
@@ -21,11 +22,15 @@
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "userId": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["text", "image", "voice"] },
         "sourceLang": { "type": "string", "enum": ["th", "pao", "my", "shn"] },
         "targetLang": { "type": "string", "enum": ["th", "pao", "my", "shn"] },
         "sourceText": { "type": "string", "maxLength": 2500 },
+        "detectedLanguage": { "type": "string", "maxLength": 100 },
         "translatedText": { "type": "string", "maxLength": 6000 },
         "phonetic": { "type": "string", "maxLength": 6000 },
+        "wordBreakdown": { "type": "array" },
+        "culturalNote": { "type": "string", "maxLength": 2000 },
         "tone": { "type": "string", "enum": ["polite", "natural", "casual"] },
         "createdAt": { "type": "number" },
         "favorite": { "type": "boolean" }
