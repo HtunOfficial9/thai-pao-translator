@@ -92,27 +92,25 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function signInWithGoogle(): Promise<User> {
+export async function signInWithGoogle(): Promise<User | null> {
   try {
-    const cred = await signInWithPopup(auth, googleProvider);
-    const user = cred.user;
-    const userRef = doc(db, "users", user.uid);
-    try {
+    const res = await signInWithPopup(auth, googleProvider);
+    if (res.user) {
+      const userRef = doc(db, "users", res.user.uid);
       await setDoc(
         userRef,
         {
-          uid: user.uid,
-          displayName: user.displayName || "Thai-PaO User",
-          email: user.email || "",
-          photoURL: user.photoURL || "",
+          uid: res.user.uid,
+          displayName: res.user.displayName || "Thai-PaO User",
+          email: res.user.email || "",
+          photoURL: res.user.photoURL || "",
           lastLoginAt: new Date().toISOString(),
         },
         { merge: true }
-      );
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+      ).catch((err) => console.warn("Could not sync user profile:", err));
+      return res.user;
     }
-    return user;
+    return null;
   } catch (err) {
     console.error("Google sign-in error:", err);
     throw err;

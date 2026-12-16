@@ -18,7 +18,7 @@ interface UserAccountModalProps {
   user: User | null;
   authReady: boolean;
   cloudHistoryCount: number;
-  onLogin: () => Promise<void>;
+  onLogin: () => Promise<unknown>;
   onLogout: () => Promise<void>;
   onViewHistory: () => void;
 }

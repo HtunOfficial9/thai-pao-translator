@@ -19,7 +19,6 @@ import {
   OperationType,
   handleFirestoreError,
 } from "../lib/firebase";
-import { getRedirectResult } from "firebase/auth";
 import { HistoryItem } from "../types/translator";
 
 export function useFirebaseAuth() {
@@ -88,9 +87,23 @@ export function useFirebaseAuth() {
   const loginWithGoogle = useCallback(async () => {
     setAuthError(null);
     try {
-      await signInWithGoogle();
+      const signedInUser = await signInWithGoogle();
+      if (signedInUser) {
+        setUser(signedInUser);
+      }
+      return signedInUser;
     } catch (err: any) {
-      const msg = err?.message || "Google Sign-In failed.";
+      const code = err?.code;
+      let msg = "Google Login မအောင်မြင်ပါ။";
+      if (code === "auth/popup-blocked") {
+        msg = "Browser မှ Popup ပွင့်ခြင်းကို ပိတ်ထားပါသည် (Popup Blocked)။ Popups ခွင့်ပြုပေးပါ သို့မဟုတ် အောက်ပါ 'အကောင့်မပါဘဲ ဆက်သွားမည်' ဖြင့် အသုံးပြုနိုင်ပါသည်။";
+      } else if (code === "auth/popup-closed-by-user") {
+        msg = "အကောင့်ရွေးချယ်မှုကို ပိတ်လိုက်ပါသည်။ ပြန်လည်ကြိုးစားနိုင်ပါသည်။";
+      } else if (code === "auth/network-request-failed") {
+        msg = "အင်တာနက်လိုင်း ချိတ်ဆက်မှု မရရှိသေးပါ။ လိုင်းစစ်ဆေးပြီး ပြန်လည်ကြိုးစားပါ။";
+      } else if (err?.message) {
+        msg = err.message;
+      }
       setAuthError(msg);
       throw err;
     }

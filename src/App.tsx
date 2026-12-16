@@ -164,6 +164,7 @@ export default function App() {
     isLoggedIn,
     cloudHistory,
     isSyncing,
+    authError,
     loginWithGoogle,
     logout,
     saveHistoryToCloud,
@@ -172,6 +173,15 @@ export default function App() {
   } = useFirebaseAuth();
 
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [isLoggingInGate, setIsLoggingInGate] = useState(false);
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [isGuestMode, setIsGuestMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("thaipao_guest_session") === "true";
+    } catch {
+      return false;
+    }
+  });
 
   const [phraseFilter, setPhraseFilter] = useState<(typeof PHRASE_CATEGORIES)[number]>("All");
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -561,7 +571,7 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user && !isGuestMode) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-[#F6F8F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6 text-center animate-in fade-in zoom-in-95 duration-300">
@@ -574,41 +584,70 @@ export default function App() {
               Thai-PaO Translator
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              အက်ပ်ကို စတင်အသုံးပြုရန် Google အကောင့်ဖြင့် ဦးစွာ ဝင်ရောက်ပေးပါ။
+              ဘာသာပြန်မှတ်တမ်းများနှင့် ဒေတာများကို သိမ်းဆည်းထားနိုင်ရန် Google အကောင့်ဖြင့် ဝင်ရောက်ပေးပါ။
             </p>
           </div>
 
-          <div className="pt-2">
+          {(gateError || authError) && (
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs text-left leading-relaxed">
+              {gateError || authError}
+            </div>
+          )}
+
+          <div className="space-y-3 pt-1">
             <button
               type="button"
+              disabled={isLoggingInGate}
               onClick={async () => {
+                setIsLoggingInGate(true);
+                setGateError(null);
                 try {
                   await loginWithGoogle();
-                } catch {
-                  // Ignore login popup cancel
+                } catch (err: any) {
+                  const msg = err?.message || "Google Sign-In failed.";
+                  setGateError(msg);
+                } finally {
+                  setIsLoggingInGate(false);
                 }
               }}
-              className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold flex items-center justify-center gap-3 transition-all shadow-lg shadow-emerald-600/30"
+              className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold flex items-center justify-center gap-3 transition-all shadow-lg shadow-emerald-600/30 disabled:opacity-60"
             >
-              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="currentColor"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>Sign in with Google</span>
+              {isLoggingInGate ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                  <path
+                    fill="currentColor"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                  />
+                  <path
+                    fill="currentColor"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                  />
+                </svg>
+              )}
+              <span>{isLoggingInGate ? "ဝင်ရောက်နေပါသည်..." : "Sign in with Google"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.setItem("thaipao_guest_session", "true");
+                } catch {}
+                setIsGuestMode(true);
+              }}
+              className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center justify-center transition-colors"
+            >
+              အကောင့်မပါဘဲ ဆက်သွားမည် (Continue as Guest)
             </button>
           </div>
 
@@ -2002,6 +2041,20 @@ export default function App() {
         selectedCode={selectingLangFor === "source" ? sourceLang : targetLang}
         otherCode={selectingLangFor === "source" ? targetLang : sourceLang}
         onSelect={handleChooseLanguage}
+      />
+
+      <UserAccountModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+        user={user}
+        authReady={authReady}
+        cloudHistoryCount={cloudHistory.length}
+        onLogin={loginWithGoogle}
+        onLogout={logout}
+        onViewHistory={() => {
+          setActiveSection("history");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
       />
     </div>
   );
