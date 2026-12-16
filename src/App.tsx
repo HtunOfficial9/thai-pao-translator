@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowLeftRight,
   BookMarked,
@@ -22,6 +23,7 @@ import {
   Mic,
   Monitor,
   Moon,
+  Play,
   RefreshCw,
   Share2,
   Smartphone,
@@ -31,15 +33,18 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 import { AdminDashboardModal } from "./components/AdminDashboardModal";
 import { ApkAuthBridgeView } from "./components/ApkAuthBridgeView";
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
 import { LanguageSelectModal } from "./components/LanguageSelectModal";
+import { RewardedAdSimulationModal } from "./components/RewardedAdSimulationModal";
 import { ThemeDisplayPicker } from "./components/ThemeDisplayPicker";
 import { TranslationOutput } from "./components/TranslationOutput";
 import { UserAccountModal } from "./components/UserAccountModal";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
 import { useAdMobBanner } from "./hooks/useAdMobBanner";
+import { showNativeRewardedAd } from "./lib/admob";
 import { useFirebaseAuth } from "./hooks/useFirebaseAuth";
 import { usePWAInstall } from "./hooks/usePWAInstall";
 import { ThemeMode, useTheme } from "./hooks/useTheme";
@@ -191,6 +196,11 @@ export default function App() {
   const [directName, setDirectName] = useState("");
   const [isSubmittingGmail, setIsSubmittingGmail] = useState(false);
 
+  const [isAdLoading, setIsAdLoading] = useState(false);
+  const [adWarning, setAdWarning] = useState<string | null>(null);
+  const [showWebAdModal, setShowWebAdModal] = useState(false);
+  const webAdResolverRef = useRef<((rewarded: boolean) => void) | null>(null);
+
   useEffect(() => {
     try {
       localStorage.removeItem("thaipao_guest_session");
@@ -289,6 +299,52 @@ export default function App() {
     setError(null);
   };
 
+  const requireRewardedAd = async (): Promise<boolean> => {
+    setAdWarning(null);
+
+    // Native Android APK: Play native AdMob rewarded video
+    if (Capacitor.isNativePlatform()) {
+      setIsAdLoading(true);
+      try {
+        const result = await showNativeRewardedAd();
+        if (result.rewarded) {
+          setAdWarning(null);
+          return true;
+        }
+        if (result.earlyDismissed) {
+          setAdWarning(
+            "ဗီဒီယိုကြော်ငြာကို အဆုံးထိ မကြည့်ရှုခဲ့ပါသဖြင့် ဘာသာပြန်ဆို၍ မရနိုင်ပါ။ ဘာသာပြန်ရလဒ် ရယူရန် ကြော်ငြာဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပေးပါရန်။"
+          );
+          return false;
+        }
+        setAdWarning(
+          result.error ||
+            "ဗီဒီယိုကြော်ငြာ မရရှိနိုင်သေးပါ။ အင်တာနက်လိုင်း စစ်ဆေးပြီး ပြန်လည်ကြိုးစားပေးပါ။"
+        );
+        return false;
+      } finally {
+        setIsAdLoading(false);
+      }
+    }
+
+    // Web preview simulation modal: allows testing on web browser
+    return new Promise<boolean>((resolve) => {
+      webAdResolverRef.current = (rewarded: boolean) => {
+        setShowWebAdModal(false);
+        if (rewarded) {
+          setAdWarning(null);
+          resolve(true);
+        } else {
+          setAdWarning(
+            "ဗီဒီယိုကြော်ငြာကို အဆုံးထိ မကြည့်ရှုခဲ့ပါသဖြင့် ဘာသာပြန်ဆို၍ မရနိုင်ပါ။ ဘာသာပြန်ရလဒ် ရယူရန် ကြော်ငြာဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပေးပါရန်။"
+          );
+          resolve(false);
+        }
+      };
+      setShowWebAdModal(true);
+    });
+  };
+
   const runTextTranslation = async (
     textToTranslate: string,
     srcLang: LangCode = sourceLang,
@@ -298,6 +354,12 @@ export default function App() {
     const trimmed = textToTranslate.trim();
     if (!trimmed) {
       setError("Please enter text to translate.");
+      return;
+    }
+
+    // Must watch rewarded video ad to completion before translation
+    const earnedReward = await requireRewardedAd();
+    if (!earnedReward) {
       return;
     }
 
@@ -335,6 +397,11 @@ export default function App() {
   };
 
   const handleTranslateImage = async (imageBase64: string, mimeType: string) => {
+    const earnedReward = await requireRewardedAd();
+    if (!earnedReward) {
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -359,6 +426,11 @@ export default function App() {
   };
 
   const handleTranslateVoice = async (audioBase64: string, mimeType: string) => {
+    const earnedReward = await requireRewardedAd();
+    if (!earnedReward) {
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -1280,10 +1352,37 @@ export default function App() {
                     ))}
                   </div>
 
+                  {adWarning && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-100 text-xs space-y-2 animate-in fade-in duration-200">
+                      <div className="flex items-start gap-2.5">
+                        <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                        <div className="leading-relaxed text-left">
+                          <p className="font-bold text-amber-950 dark:text-amber-200 mb-0.5">
+                            ကြော်ငြာဗီဒီယို အဆုံးထိ ကြည့်ရှုရန် လိုအပ်ပါသည်
+                          </p>
+                          <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                            {adWarning}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => runTextTranslation(sourceText)}
+                          disabled={isLoading || isAdLoading || !sourceText.trim()}
+                          className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>ဗီဒီယို ကြည့်ပြီး ပြန်လည်ဘာသာပြန်မည်</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => runTextTranslation(sourceText)}
-                    disabled={isLoading || !sourceText.trim()}
+                    disabled={isLoading || isAdLoading || !sourceText.trim()}
                     className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-50 text-white text-sm font-bold tracking-wide transition-all shadow-md shadow-emerald-600/25 whitespace-nowrap shrink-0 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                   >
                     {isLoading ? (
@@ -1291,8 +1390,16 @@ export default function App() {
                         <Loader2 className="w-4 h-4 animate-spin" />
                         <span>Translating...</span>
                       </>
+                    ) : isAdLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Loading Video Ad...</span>
+                      </>
                     ) : (
-                      <span>Translate</span>
+                      <>
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Translate (ဗီဒီယိုကြည့်ပြီး ဘာသာပြန်မည်)</span>
+                      </>
                     )}
                   </button>
                 </div>
@@ -2237,6 +2344,34 @@ export default function App() {
         onClose={() => setIsAdminModalOpen(false)}
         isAdmin={isAdmin}
       />
+
+      <RewardedAdSimulationModal
+        isOpen={showWebAdModal}
+        onReward={() => {
+          webAdResolverRef.current?.(true);
+          webAdResolverRef.current = null;
+        }}
+        onDismissWithoutReward={() => {
+          webAdResolverRef.current?.(false);
+          webAdResolverRef.current = null;
+        }}
+      />
+
+      {isAdLoading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-xs w-full text-center space-y-3 shadow-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              ကြော်ငြာဗီဒီယို ဖွင့်နေပါသည်...
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              ဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပြီးမှသာ ဘာသာပြန်ရလဒ် ပေါ်လာပါမည်။
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

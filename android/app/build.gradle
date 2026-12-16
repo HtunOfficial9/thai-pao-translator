@@ -10,7 +10,7 @@ def hasReleaseKeystore = releaseStoreFile != null && file(releaseStoreFile).exis
 
 // Live Thai-PaO Google AdMob App ID (can still be overridden via ADMOB_APP_ID in GitHub repo Variables).
 // Google Mobile Ads SDK crashes on launch if APPLICATION_ID is non-numeric, so invalid values fall back to Google's official test App ID.
-def rawAdMobAppId = (project.findProperty("ADMOB_APP_ID") ?: System.getenv("ADMOB_APP_ID") ?: "ca-app-pub-1696889196958891~9193745452").toString().trim()
+def rawAdMobAppId = (project.findProperty("ADMOB_APP_ID") ?: System.getenv("ADMOB_APP_ID") ?: "ca-app-pub-1696889196958891~3311884880").toString().trim()
 def validAdMobAppId = rawAdMobAppId ==~ /^ca-app-pub-\d{16}~\d{10}$/
 def resolvedAdMobAppId = validAdMobAppId ? rawAdMobAppId : "ca-app-pub-3940256099942544~3347511713"
 
