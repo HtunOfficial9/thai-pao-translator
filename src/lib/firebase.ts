@@ -2,8 +2,7 @@ import { initializeApp } from "firebase/app";
 import {
   getAuth,
   GoogleAuthProvider,
-  signInWithRedirect,
-  getRedirectResult,
+  signInWithPopup,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   User,
@@ -93,10 +92,27 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function signInWithGoogle(): Promise<User | null> {
+export async function signInWithGoogle(): Promise<User> {
   try {
-    await signInWithRedirect(auth, googleProvider);
-    return null;
+    const cred = await signInWithPopup(auth, googleProvider);
+    const user = cred.user;
+    const userRef = doc(db, "users", user.uid);
+    try {
+      await setDoc(
+        userRef,
+        {
+          uid: user.uid,
+          displayName: user.displayName || "Thai-PaO User",
+          email: user.email || "",
+          photoURL: user.photoURL || "",
+          lastLoginAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+    }
+    return user;
   } catch (err) {
     console.error("Google sign-in error:", err);
     throw err;

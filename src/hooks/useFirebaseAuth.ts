@@ -29,34 +29,8 @@ export function useFirebaseAuth() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  // Monitor Auth state and check redirect result
+  // Monitor Auth state
   useEffect(() => {
-    getRedirectResult(auth)
-      .then(async (result) => {
-        if (result?.user) {
-          const user = result.user;
-          const userRef = doc(db, "users", user.uid);
-          try {
-            await setDoc(
-              userRef,
-              {
-                uid: user.uid,
-                displayName: user.displayName || "Thai-PaO User",
-                email: user.email || "",
-                photoURL: user.photoURL || "",
-                lastLoginAt: new Date().toISOString(),
-              },
-              { merge: true }
-            );
-          } catch (err) {
-            console.error("Failed to save user profile:", err);
-          }
-        }
-      })
-      .catch((err) => {
-        console.error("Redirect result error:", err);
-      });
-
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
