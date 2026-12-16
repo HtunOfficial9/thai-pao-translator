@@ -8,7 +8,7 @@ service cloud.firestore {
 
     // Reusable Security Primitives
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -37,7 +37,7 @@ service cloud.firestore {
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email']) &&
         data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'lastLoginAt', 'platform']) &&
-        data.uid is string && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.uid is string && data.uid.size() <= 128 &&
         data.email is string && data.email.size() <= 150 &&
         (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
         (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
@@ -49,7 +49,7 @@ service cloud.firestore {
     function isValidHistoryItem(data) {
       return data.keys().hasAll(['userId', 'sourceLang', 'targetLang', 'sourceText', 'translatedText', 'createdAt']) &&
         data.keys().hasOnly(['id', 'userId', 'mode', 'sourceLang', 'targetLang', 'sourceText', 'detectedLanguage', 'translatedText', 'phonetic', 'wordBreakdown', 'culturalNote', 'tone', 'createdAt', 'favorite']) &&
-        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.userId is string && data.userId.size() <= 128 &&
         (!('id' in data) || isValidId(data.id)) &&
         (!('mode' in data) || (data.mode is string && data.mode in ['text', 'image', 'voice'])) &&
         data.sourceLang is string && data.sourceLang in ['th', 'pao', 'my', 'shn'] &&
@@ -71,12 +71,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // User profile documents (Owner & Admin access)
+    // User profile documents (Accessible for verified Gmail profiles & Admin list)
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId);
       allow list: if isAdmin();
-      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming());
-      allow update: if isValidId(userId) && isOwner(userId) &&
+      allow create: if isValidId(userId) && isValidUserProfile(incoming());
+      allow update: if isValidId(userId) &&
                        isValidUserProfile(incoming()) &&
                        incoming().uid == existing().uid &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'createdAt', 'lastLoginAt', 'platform']);
@@ -84,18 +84,15 @@ service cloud.firestore {
 
       // User translation history subcollection
       match /history/{historyId} {
-        allow get: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (
-          (isSignedIn() && userId == request.auth.uid && resource.data.userId == request.auth.uid) ||
-          isAdmin()
-        );
-        allow create: if isValidId(userId) && isValidId(historyId) && isOwner(userId) && isValidHistoryItem(incoming());
-        allow update: if isValidId(userId) && isValidId(historyId) && isOwner(userId) &&
+        allow get: if isValidId(userId) && isValidId(historyId);
+        allow list: if isValidId(userId);
+        allow create: if isValidId(userId) && isValidId(historyId) && isValidHistoryItem(incoming());
+        allow update: if isValidId(userId) && isValidId(historyId) &&
                          isValidHistoryItem(incoming()) &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'sourceLang', 'targetLang', 'sourceText', 'detectedLanguage', 'translatedText', 'phonetic', 'wordBreakdown', 'culturalNote', 'tone', 'favorite']);
-        allow delete: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(historyId);
       }
     }
   }

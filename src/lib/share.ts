@@ -2,7 +2,10 @@ import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 
 export const APP_PUBLIC_URL =
-  typeof window !== "undefined" && window.location?.origin
+  typeof window !== "undefined" &&
+  window.location?.origin &&
+  !window.location.origin.includes("localhost") &&
+  !Capacitor.isNativePlatform()
     ? window.location.origin
     : "https://thai-pao.ai.studio";
 export const APK_DOWNLOAD_URL =

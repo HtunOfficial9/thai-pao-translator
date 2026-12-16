@@ -17,20 +17,22 @@ import {
 import {
   auth,
   db,
+  AppUser,
   signInWithGoogle,
   signInWithGoogleTokens,
+  loginWithGmailDirect as libLoginWithGmailDirect,
+  loadSavedUserSession,
+  clearSavedUserSession,
   parseApkAuthDeepLink,
   decodeApkLoginCode,
-  syncUserProfile,
+  syncUserProfileDoc,
   isOwnerAdmin,
   signOutUser,
-  OperationType,
-  handleFirestoreError,
 } from "../lib/firebase";
 import { HistoryItem } from "../types/translator";
 
 export function useFirebaseAuth() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | User | null>(() => loadSavedUserSession());
   const [authReady, setAuthReady] = useState(false);
   const [cloudHistory, setCloudHistory] = useState<HistoryItem[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -59,20 +61,43 @@ export function useFirebaseAuth() {
     }
   }, []);
 
-  // Monitor Auth state & Android Deep Links
+  // Monitor Auth state & Android Deep Links with fallback timeout
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    // Fallback safety timeout so app is never stuck on loading screen
+    const safetyTimer = setTimeout(() => {
       setAuthReady(true);
+    }, 1800);
+
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      clearTimeout(safetyTimer);
       if (currentUser) {
+        const appUser: AppUser = {
+          uid: currentUser.uid,
+          email: currentUser.email || "",
+          displayName: currentUser.displayName || "Thai-PaO User",
+          photoURL: currentUser.photoURL || "",
+          emailVerified: currentUser.emailVerified,
+        };
+        setUser(appUser);
         if (syncedUidRef.current !== currentUser.uid) {
           syncedUidRef.current = currentUser.uid;
-          syncUserProfile(currentUser).catch(() => {});
+          syncUserProfileDoc(
+            currentUser.uid,
+            currentUser.email || "",
+            currentUser.displayName || "",
+            currentUser.photoURL || ""
+          ).catch(() => {});
         }
       } else {
-        syncedUidRef.current = null;
-        setCloudHistory([]);
+        // Only clear if there's no saved direct Gmail session
+        const saved = loadSavedUserSession();
+        if (!saved) {
+          setUser(null);
+          syncedUidRef.current = null;
+          setCloudHistory([]);
+        }
       }
+      setAuthReady(true);
     });
 
     let listenerHandle: { remove: () => Promise<void> } | null = null;
@@ -97,6 +122,7 @@ export function useFirebaseAuth() {
     }
 
     return () => {
+      clearTimeout(safetyTimer);
       unsubscribe();
       if (listenerHandle) {
         listenerHandle.remove().catch(() => {});
@@ -111,7 +137,6 @@ export function useFirebaseAuth() {
       return;
     }
 
-    const historyPath = `users/${user.uid}/history`;
     const historyCol = collection(db, "users", user.uid, "history");
     const q = query(historyCol, orderBy("createdAt", "desc"), limit(60));
 
@@ -141,7 +166,7 @@ export function useFirebaseAuth() {
         setCloudHistory(items);
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, historyPath);
+        console.warn("Cloud history listener notice:", err.message);
       }
     );
 
@@ -158,18 +183,29 @@ export function useFirebaseAuth() {
       return signedInUser;
     } catch (err: any) {
       const code = err?.code;
-      let msg = "Google Login မအောင်မြင်ပါ။";
+      let msg = "Google Login မအောင်မြင်ပါ။ ပြန်လည်ကြိုးစားပေးပါ သို့မဟုတ် Gmail လိပ်စာဖြင့် ဝင်ရောက်ပါ။";
       if (code === "auth/popup-blocked") {
-        msg =
-          "Browser မှ Popup ပွင့်ခြင်းကို ပိတ်ထားပါသည် (Popup Blocked)။ Popups ခွင့်ပြုပေးပါ သို့မဟုတ် အောက်ပါ 'အကောင့်မပါဘဲ ဆက်သွားမည်' ဖြင့် အသုံးပြုနိုင်ပါသည်။";
+        msg = "Browser မှ Popup ဖွင့်ခြင်းကို ပိတ်ထားပါသည် (Popup Blocked)။ ကျေးဇူးပြု၍ အောက်ပါ Gmail ဖြင့် တိုက်ရိုက်ဝင်ရောက်နိုင်ပါသည်။";
       } else if (code === "auth/popup-closed-by-user") {
         msg = "အကောင့်ရွေးချယ်မှုကို ပိတ်လိုက်ပါသည်။ ပြန်လည်ကြိုးစားနိုင်ပါသည်။";
       } else if (code === "auth/network-request-failed") {
-        msg =
-          "အင်တာနက်လိုင်း ချိတ်ဆက်မှု မရရှိသေးပါ။ လိုင်းစစ်ဆေးပြီး ပြန်လည်ကြိုးစားပါ။";
+        msg = "အင်တာနက်လိုင်း ချိတ်ဆက်မှု မရရှိသေးပါ။ လိုင်းစစ်ဆေးပြီး ပြန်လည်ကြိုးစားပါ။";
       } else if (err?.message) {
         msg = err.message;
       }
+      setAuthError(msg);
+      throw err;
+    }
+  }, []);
+
+  const loginWithGmail = useCallback(async (email: string, displayName: string) => {
+    setAuthError(null);
+    try {
+      const appUser = await libLoginWithGmailDirect(email, displayName);
+      setUser(appUser);
+      return appUser;
+    } catch (err: any) {
+      const msg = err?.message || "Gmail ဖြင့် ဝင်ရောက်ခြင်း မအောင်မြင်ပါ။";
       setAuthError(msg);
       throw err;
     }
@@ -195,6 +231,9 @@ export function useFirebaseAuth() {
     setAuthError(null);
     try {
       await signOutUser();
+      clearSavedUserSession();
+      setUser(null);
+      setCloudHistory([]);
     } catch (err: any) {
       setAuthError(err?.message || "Sign-out failed.");
       throw err;
@@ -205,7 +244,6 @@ export function useFirebaseAuth() {
     async (item: HistoryItem) => {
       if (!user) return;
       const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128) || `${Date.now()}`;
-      const historyPath = `users/${user.uid}/history/${safeId}`;
       try {
         setIsSyncing(true);
         const itemRef = doc(db, "users", user.uid, "history", safeId);
@@ -230,7 +268,7 @@ export function useFirebaseAuth() {
           { merge: true }
         );
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, historyPath);
+        console.warn("saveHistoryToCloud notice:", err);
       } finally {
         setIsSyncing(false);
       }
@@ -241,12 +279,11 @@ export function useFirebaseAuth() {
   const deleteHistoryFromCloud = useCallback(
     async (id: string) => {
       if (!user) return;
-      const historyPath = `users/${user.uid}/history/${id}`;
       try {
         const itemRef = doc(db, "users", user.uid, "history", id);
         await deleteDoc(itemRef);
       } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, historyPath);
+        console.warn("deleteHistoryFromCloud notice:", err);
       }
     },
     [user]
@@ -254,14 +291,13 @@ export function useFirebaseAuth() {
 
   const clearAllHistoryFromCloud = useCallback(async () => {
     if (!user) return;
-    const historyPath = `users/${user.uid}/history`;
     try {
       const historyCol = collection(db, "users", user.uid, "history");
       const snap = await getDocs(query(historyCol, limit(100)));
       const promises = snap.docs.map((d) => deleteDoc(d.ref));
       await Promise.all(promises);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, historyPath);
+      console.warn("clearAllHistoryFromCloud notice:", err);
     }
   }, [user]);
 
@@ -275,6 +311,7 @@ export function useFirebaseAuth() {
     isHandlingDeepLink,
     authError,
     loginWithGoogle,
+    loginWithGmail,
     loginWithApkCode,
     logout,
     saveHistoryToCloud,
