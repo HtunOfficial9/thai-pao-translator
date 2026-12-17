@@ -201,6 +201,11 @@ export default function App() {
   const [showWebAdModal, setShowWebAdModal] = useState(false);
   const webAdResolverRef = useRef<((rewarded: boolean) => void) | null>(null);
 
+  // Tracks unlocked text inputs (1 rewarded ad unlocks all 4 translations for that input)
+  const unlockedInputsRef = useRef<Set<string>>(new Set());
+  const [translationsMap, setTranslationsMap] = useState<Partial<Record<LangCode, TranslationResult>>>({});
+  const isAdRequestingRef = useRef<boolean>(false);
+
   useEffect(() => {
     try {
       localStorage.removeItem("thaipao_guest_session");
@@ -294,12 +299,42 @@ export default function App() {
         setSourceLang(targetLang);
       }
       setTargetLang(chosen);
+      if (sourceText.trim() && (result || isCurrentInputUnlocked)) {
+        if (translationsMap[chosen]) {
+          setResult(translationsMap[chosen]!);
+        } else {
+          runTextTranslation(sourceText, sourceLang, chosen, tone);
+        }
+      }
     }
     setSelectingLangFor(null);
     setError(null);
   };
 
-  const requireRewardedAd = async (): Promise<boolean> => {
+  const isCurrentInputUnlocked = Boolean(
+    sourceText.trim() && unlockedInputsRef.current.has(sourceText.trim().toLowerCase())
+  );
+
+  const handleSelectOutputLang = (chosen: LangCode) => {
+    setTargetLang(chosen);
+    if (translationsMap[chosen]) {
+      setResult(translationsMap[chosen]!);
+    } else if (sourceText.trim()) {
+      runTextTranslation(sourceText, sourceLang, chosen, tone);
+    }
+  };
+
+  const requireRewardedAd = async (inputKey?: string): Promise<boolean> => {
+    // If this input has already been rewarded/unlocked, bypass ads completely!
+    if (inputKey && unlockedInputsRef.current.has(inputKey)) {
+      setAdWarning(null);
+      return true;
+    }
+
+    if (isAdRequestingRef.current) {
+      return false;
+    }
+    isAdRequestingRef.current = true;
     setAdWarning(null);
 
     // Native Android APK: Play native AdMob rewarded video
@@ -308,12 +343,15 @@ export default function App() {
       try {
         const result = await showNativeRewardedAd();
         if (result.rewarded) {
+          if (inputKey) {
+            unlockedInputsRef.current.add(inputKey);
+          }
           setAdWarning(null);
           return true;
         }
         if (result.earlyDismissed) {
           setAdWarning(
-            "ဗီဒီယိုကြော်ငြာကို အဆုံးထိ မကြည့်ရှုခဲ့ပါသဖြင့် ဘာသာပြန်ဆို၍ မရနိုင်ပါ။ ဘာသာပြန်ရလဒ် ရယူရန် ကြော်ငြာဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပေးပါရန်။"
+            "ဗီဒီယိုကြော်ငြာကို အဆုံးထိ မကြည့်ရှုခဲ့ပါသဖြင့် ဘာသာပြန်ဆို၍ မရနိုင်ပါ။ ဘာသာပြန်ရလဒ် (ဘာသာစကား ၄ မျိုး) ရယူရန် ကြော်ငြာဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပေးပါရန်။"
           );
           return false;
         }
@@ -324,6 +362,7 @@ export default function App() {
         return false;
       } finally {
         setIsAdLoading(false);
+        isAdRequestingRef.current = false;
       }
     }
 
@@ -331,12 +370,16 @@ export default function App() {
     return new Promise<boolean>((resolve) => {
       webAdResolverRef.current = (rewarded: boolean) => {
         setShowWebAdModal(false);
+        isAdRequestingRef.current = false;
         if (rewarded) {
+          if (inputKey) {
+            unlockedInputsRef.current.add(inputKey);
+          }
           setAdWarning(null);
           resolve(true);
         } else {
           setAdWarning(
-            "ဗီဒီယိုကြော်ငြာကို အဆုံးထိ မကြည့်ရှုခဲ့ပါသဖြင့် ဘာသာပြန်ဆို၍ မရနိုင်ပါ။ ဘာသာပြန်ရလဒ် ရယူရန် ကြော်ငြာဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပေးပါရန်။"
+            "ဗီဒီယိုကြော်ငြာကို အဆုံးထိ မကြည့်ရှုခဲ့ပါသဖြင့် ဘာသာပြန်ဆို၍ မရနိုင်ပါ။ ဘာသာပြန်ရလဒ် (ဘာသာစကား ၄ မျိုး) ရယူရန် ကြော်ငြာဗီဒီယိုကို အဆုံးထိ ကြည့်ရှုပေးပါရန်။"
           );
           resolve(false);
         }
@@ -357,48 +400,106 @@ export default function App() {
       return;
     }
 
-    // Must watch rewarded video ad to completion before translation
-    const earnedReward = await requireRewardedAd();
-    if (!earnedReward) {
-      return;
-    }
+    const normalizedKey = trimmed.toLowerCase();
+    const isUnlocked = unlockedInputsRef.current.has(normalizedKey);
 
-    const localCacheKey = `${tgtLang}:${selectedTone}:${trimmed}`;
-    const localCached = getCachedTranslation(localCacheKey);
-    if (localCached) {
-      setError(null);
-      setResult(localCached);
-      recordHistory("text", localCached, srcLang, tgtLang, selectedTone);
-      return;
+    // Require rewarded video ad ONLY ONCE for this text input across all 4 translations
+    if (!isUnlocked) {
+      const earnedReward = await requireRewardedAd(normalizedKey);
+      if (!earnedReward) {
+        // User closed or skipped early without completing reward!
+        // Do not unlock translations
+        setResult(null);
+        setTranslationsMap({});
+        return;
+      }
     }
 
     setIsLoading(true);
     setError(null);
 
-    try {
-      const typed = await postApiJson<TranslationResult>(
-        "/api/translate-text",
-        {
-          text: trimmed,
-          sourceLang: srcLang,
-          targetLang: tgtLang,
-          tone: selectedTone,
-        },
-        "Translation request failed."
-      );
-      saveCachedTranslation(localCacheKey, typed);
-      setResult(typed);
-      recordHistory("text", typed, srcLang, tgtLang, selectedTone);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to complete translation.");
-    } finally {
-      setIsLoading(false);
+    // Check primary target language cache
+    const primaryCacheKey = `${tgtLang}:${selectedTone}:${trimmed}`;
+    const cachedPrimary = getCachedTranslation(primaryCacheKey);
+
+    if (cachedPrimary) {
+      setError(null);
+      setResult(cachedPrimary);
+      setTranslationsMap((prev) => ({
+        ...prev,
+        [tgtLang]: cachedPrimary,
+      }));
+      recordHistory("text", cachedPrimary, srcLang, tgtLang, selectedTone);
+    } else {
+      try {
+        const typed = await postApiJson<TranslationResult>(
+          "/api/translate-text",
+          {
+            text: trimmed,
+            sourceLang: srcLang,
+            targetLang: tgtLang,
+            tone: selectedTone,
+          },
+          "Translation request failed."
+        );
+        saveCachedTranslation(primaryCacheKey, typed);
+        setResult(typed);
+        setTranslationsMap((prev) => ({
+          ...prev,
+          [tgtLang]: typed,
+        }));
+        recordHistory("text", typed, srcLang, tgtLang, selectedTone);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unable to complete translation.");
+        setIsLoading(false);
+        return;
+      }
+    }
+    setIsLoading(false);
+
+    // In background, fetch the remaining target languages across the 4 languages:
+    const allFourLangs: LangCode[] = ["pao", "th", "my", "shn"];
+    const otherLangs = allFourLangs.filter((l) => l !== tgtLang && l !== srcLang);
+
+    for (const otherLang of otherLangs) {
+      const otherKey = `${otherLang}:${selectedTone}:${trimmed}`;
+      const cachedOther = getCachedTranslation(otherKey);
+      if (cachedOther) {
+        setTranslationsMap((prev) => ({
+          ...prev,
+          [otherLang]: cachedOther,
+        }));
+      } else {
+        postApiJson<TranslationResult>(
+          "/api/translate-text",
+          {
+            text: trimmed,
+            sourceLang: srcLang,
+            targetLang: otherLang,
+            tone: selectedTone,
+          },
+          "Silent prefetch"
+        )
+          .then((res) => {
+            saveCachedTranslation(otherKey, res);
+            setTranslationsMap((prev) => ({
+              ...prev,
+              [otherLang]: res,
+            }));
+          })
+          .catch(() => {
+            // Silently ignore prefetch errors
+          });
+      }
     }
   };
 
   const handleTranslateImage = async (imageBase64: string, mimeType: string) => {
-    const earnedReward = await requireRewardedAd();
+    const imageToken = `img_${imageBase64.slice(0, 32)}_${imageBase64.length}`;
+    const earnedReward = await requireRewardedAd(imageToken);
     if (!earnedReward) {
+      setResult(null);
+      setTranslationsMap({});
       return;
     }
 
@@ -417,7 +518,12 @@ export default function App() {
         "Image translation failed."
       );
       setResult(typed);
+      setTranslationsMap({ [targetLang]: typed });
       recordHistory("image", typed, sourceLang, targetLang, tone);
+
+      if (typed.sourceText) {
+        unlockedInputsRef.current.add(typed.sourceText.trim().toLowerCase());
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to translate image.");
     } finally {
@@ -426,8 +532,11 @@ export default function App() {
   };
 
   const handleTranslateVoice = async (audioBase64: string, mimeType: string) => {
-    const earnedReward = await requireRewardedAd();
+    const voiceToken = `voice_${audioBase64.slice(0, 32)}_${audioBase64.length}`;
+    const earnedReward = await requireRewardedAd(voiceToken);
     if (!earnedReward) {
+      setResult(null);
+      setTranslationsMap({});
       return;
     }
 
@@ -447,7 +556,12 @@ export default function App() {
         "Voice translation failed."
       );
       setResult(typed);
+      setTranslationsMap({ [targetLang]: typed });
       recordHistory("voice", typed, sourceLang, targetLang === "th" ? "th" : "pao", tone);
+
+      if (typed.sourceText) {
+        unlockedInputsRef.current.add(typed.sourceText.trim().toLowerCase());
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to translate voice recording.");
     } finally {
@@ -1398,7 +1512,11 @@ export default function App() {
                     ) : (
                       <>
                         <Play className="w-4 h-4 fill-current" />
-                        <span>Translate (ဗီဒီယိုကြည့်ပြီး ဘာသာပြန်မည်)</span>
+                        <span>
+                          {isCurrentInputUnlocked
+                            ? "Translate (Unlocked · ၄ မျိုးလုံး ရရှိပြီး)"
+                            : "Translate (ကြော်ငြာ ၁ ကြိမ်ကြည့်ပြီး ၄ မျိုးလုံး ရယူမည်)"}
+                        </span>
                       </>
                     )}
                   </button>
@@ -1428,6 +1546,9 @@ export default function App() {
               result={result}
               isLoading={isLoading}
               error={error}
+              allTranslations={translationsMap}
+              onSelectTargetLang={handleSelectOutputLang}
+              isUnlocked={isCurrentInputUnlocked}
               onUseExtractedAsSource={handleUseExtractedAsSource}
             />
 

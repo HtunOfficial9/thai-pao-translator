@@ -88,7 +88,7 @@ export const RewardedAdSimulationModal: React.FC<RewardedAdSimulationModalProps>
                 Reward ရရှိပါပြီ!
               </p>
               <p className="text-[11px] text-slate-300 max-w-xs">
-                ဘာသာပြန်ရလဒ်ကို ရယူနိုင်ပါပြီ။
+                ဘာသာစကား ၄ မျိုးလုံး (Pa'O, Thai, Myanmar, Shan) အတွက် ဘာသာပြန်ချက်များ ပွင့်သွားပါပြီ။
               </p>
             </div>
           ) : (
@@ -124,14 +124,14 @@ export const RewardedAdSimulationModal: React.FC<RewardedAdSimulationModalProps>
               <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
               <div className="leading-relaxed text-[11px]">
                 <strong className="font-bold text-amber-300 block mb-0.5">သတိပြုရန်:</strong>
-                ဗီဒီယို မပြီးမီ စောပိတ်လိုက်ပါက ဘာသာပြန်ရလဒ် ထွက်မည်မဟုတ်ပါ။ အဆုံးထိ ကြည့်ရှုပေးပါ။
+                ဗီဒီယို မပြီးမီ စောပိတ်လိုက်ပါက ဘာသာပြန်ချက် ၄ မျိုးလုံး ပွင့်မည်မဟုတ်ပါ။ အဆုံးထိ ကြည့်ရှုပြီးပါက ၄ မျိုးလုံးကို ကြော်ငြာထပ်မံကြည့်ရန်မလိုဘဲ တပြိုင်နက် ရရှိပါမည်။
               </div>
             </div>
           ) : (
             <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/50 text-emerald-200 text-xs">
               <Award className="w-4 h-4 shrink-0 text-emerald-400" />
               <span className="text-[11px] font-medium leading-relaxed">
-                ကြော်ငြာကို အဆုံးထိ ကြည့်ရှုပြီးပါပြီ။ ဘာသာပြန်ခြင်းကို ဆက်လက်လုပ်ဆောင်ပါမည်။
+                ကြော်ငြာကို အဆုံးထိ ကြည့်ရှုပြီးပါပြီ။ ဘာသာစကား ၄ မျိုးလုံးအတွက် ရလဒ်များ ထွက်ပေါ်လာပါမည်။
               </span>
             </div>
           )}
@@ -146,7 +146,7 @@ export const RewardedAdSimulationModal: React.FC<RewardedAdSimulationModalProps>
                   : "bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
               }`}
             >
-              {isRewarded ? "ဘာသာပြန်ချက် ရယူမည်" : "ကြော်ငြာပိတ်မည် (စောပိတ်)"}
+              {isRewarded ? "ဘာသာပြန်ချက် ၄ မျိုးလုံး ရယူမည်" : "ကြော်ငြာပိတ်မည် (စောပိတ်)"}
             </button>
           </div>
         </div>

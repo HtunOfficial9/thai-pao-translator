@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
-import { Check, Copy, Loader2, MessageCircle, Share2, Square, Volume2 } from "lucide-react";
+import { Check, Copy, Layers, Loader2, MessageCircle, Share2, Sparkles, Square, Volume2 } from "lucide-react";
 import { postApiJson } from "../lib/api";
 import {
   APP_PUBLIC_URL,
@@ -13,22 +13,36 @@ import {
 } from "../lib/share";
 import { LangCode, TranslationResult } from "../types/translator";
 
-interface TranslationOutputProps {
+export interface TranslationOutputProps {
   targetLang: LangCode;
   result: TranslationResult | null;
   isLoading: boolean;
   error: string | null;
+  allTranslations?: Partial<Record<LangCode, TranslationResult>>;
+  onSelectTargetLang?: (lang: LangCode) => void;
+  isUnlocked?: boolean;
   onUseExtractedAsSource?: (text: string) => void;
 }
+
+const ALL_LANGUAGES_INFO: { code: LangCode; name: string; native: string; badge: string }[] = [
+  { code: "pao", name: "Pa'O", native: "ပအိုဝ်ႏ", badge: "ပအိုဝ်ႏ" },
+  { code: "th", name: "Thai", native: "ภาษาไทย", badge: "ไทย" },
+  { code: "my", name: "Myanmar", native: "မြန်မာ", badge: "မြန်မာ" },
+  { code: "shn", name: "Shan", native: "လိၵ်ႈတႆး", badge: "တႆး" },
+];
 
 export const TranslationOutput: React.FC<TranslationOutputProps> = ({
   targetLang,
   result,
   isLoading,
   error,
+  allTranslations,
+  onSelectTargetLang,
+  isUnlocked = false,
   onUseExtractedAsSource,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [copiedLang, setCopiedLang] = useState<LangCode | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isFetchingAudio, setIsFetchingAudio] = useState(false);
@@ -37,6 +51,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
 
   useEffect(() => {
     setCopied(false);
+    setCopiedLang(null);
     setShareNote(null);
     setTtsError(null);
     if (audioRef.current) {
@@ -50,7 +65,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       TextToSpeech.stop().catch(() => {});
     }
     setIsSpeaking(false);
-  }, [result]);
+  }, [result, targetLang]);
 
   useEffect(() => {
     return () => {
@@ -66,12 +81,18 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
     };
   }, []);
 
-  const handleCopy = async () => {
-    if (!result?.translatedText) return;
-    const ok = await copyTextToClipboard(result.translatedText);
+  const handleCopy = async (customText?: string, lang?: LangCode) => {
+    const textToCopy = customText || result?.translatedText;
+    if (!textToCopy) return;
+    const ok = await copyTextToClipboard(textToCopy);
     if (ok) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (lang) {
+        setCopiedLang(lang);
+        window.setTimeout(() => setCopiedLang(null), 1800);
+      } else {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1800);
+      }
     }
   };
 
@@ -222,9 +243,61 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
 
   const targetLabel = getTargetLabel(targetLang);
 
+  // Filter other languages for the multi-translation view
+  const otherTranslationsList = ALL_LANGUAGES_INFO.filter((l) => l.code !== targetLang);
+
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[190px]">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-h-[190px] space-y-4">
       <div className="space-y-3.5">
+        {/* 4 Translation Tabs Bar (1 Ad = All 4 Unlocked) */}
+        {(result || isUnlocked) && (
+          <div className="flex flex-col gap-1.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                <Layers className="w-3.5 h-3.5" />
+                <span>ဘာသာပြန် ၄ မျိုး (All 4 Translations):</span>
+              </span>
+              {isUnlocked && (
+                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/80">
+                  <Sparkles className="w-3 h-3" />
+                  <span>1 Ad Unlocked</span>
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
+              {ALL_LANGUAGES_INFO.map((lang) => {
+                const isSelected = targetLang === lang.code;
+                const hasData = Boolean(allTranslations?.[lang.code]);
+
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => onSelectTargetLang?.(lang.code)}
+                    className={`min-h-[36px] py-1 px-1 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center relative ${
+                      isSelected
+                        ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/30"
+                        : "text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    <span className="truncate w-full text-center text-[11px] sm:text-xs">
+                      {lang.native}
+                    </span>
+                    <span className="text-[9px] font-normal opacity-85 truncate">
+                      {lang.name}
+                    </span>
+                    {hasData && !isSelected && (
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Translation header with actions */}
         <div className="flex flex-col gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -258,7 +331,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
 
               <button
                 type="button"
-                onClick={handleCopy}
+                onClick={() => handleCopy()}
                 className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
               >
                 {copied ? (
@@ -309,9 +382,9 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
 
         {isLoading ? (
           <div className="py-6 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-teal-800 dark:text-teal-300">
+            <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Translating into {targetLang === "pao" ? "Pa'O" : "Thai"}...</span>
+              <span>Translating into {targetLabel}...</span>
             </div>
             <div className="space-y-2">
               <div className="h-6 w-4/5 bg-slate-100 dark:bg-slate-800 rounded-md animate-pulse" />
@@ -333,7 +406,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
                   <button
                     type="button"
                     onClick={() => onUseExtractedAsSource(result.sourceText)}
-                    className="text-teal-700 dark:text-teal-400 hover:text-teal-800 font-medium underline underline-offset-2 whitespace-nowrap shrink-0"
+                    className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 font-medium underline underline-offset-2 whitespace-nowrap shrink-0"
                   >
                     Edit text
                   </button>
@@ -344,13 +417,13 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
             <div className="space-y-2">
               <p
                 className={`text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white break-words ${
-                  targetLang === "pao" ? "script-pao" : "script-thai"
+                  targetLang === "pao" ? "script-pao" : targetLang === "th" ? "script-thai" : ""
                 }`}
               >
                 {result.translatedText}
               </p>
               {result.phonetic && (
-                <p className="text-xs sm:text-sm font-mono-tabular text-teal-800 dark:text-teal-200 bg-teal-50/70 dark:bg-teal-950/50 border border-teal-100 dark:border-teal-900 rounded-lg px-3 py-2">
+                <p className="text-xs sm:text-sm font-mono-tabular text-emerald-800 dark:text-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-900 rounded-lg px-3 py-2">
                   {result.phonetic}
                 </p>
               )}
@@ -382,7 +455,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
                       <div className="flex items-baseline justify-between gap-2">
                         <span
                           className={`text-sm font-semibold text-slate-900 dark:text-slate-100 ${
-                            targetLang === "pao" ? "script-pao" : "script-thai"
+                            targetLang === "pao" ? "script-pao" : targetLang === "th" ? "script-thai" : ""
                           }`}
                         >
                           {item.target}
@@ -391,7 +464,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
                           {item.source}
                         </span>
                       </div>
-                      <div className="text-[11px] font-mono-tabular text-teal-800 dark:text-teal-300">
+                      <div className="text-[11px] font-mono-tabular text-emerald-800 dark:text-emerald-300">
                         {item.phonetic}
                       </div>
                       {item.note && (
@@ -411,16 +484,71 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
               Translation will appear here
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
-              Type Thai or Pa&apos;O text above, snap a photo, or record voice speech to translate.
+              Type Thai, Pa&apos;O, Myanmar, or Shan text above and tap Translate. 1 rewarded ad unlocks all 4 translations simultaneously.
             </p>
           </div>
         )}
       </div>
 
       {result?.culturalNote && !isLoading && (
-        <div className="mt-4 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
           <span className="font-semibold text-slate-800 dark:text-slate-100">Usage note: </span>
           {result.culturalNote}
+        </div>
+      )}
+
+      {/* Other 3 translations quick cards preview */}
+      {result && !isLoading && isUnlocked && (
+        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <span>အခြား ဘာသာပြန်များ (Unlocked Translations):</span>
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Click to switch</span>
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {otherTranslationsList.map((lang) => {
+              const item = allTranslations?.[lang.code];
+              return (
+                <div
+                  key={lang.code}
+                  onClick={() => onSelectTargetLang?.(lang.code)}
+                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 cursor-pointer transition-all text-left group"
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                      {lang.native} ({lang.name})
+                    </span>
+                    {item && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCopy(item.translatedText, lang.code);
+                        }}
+                        className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700"
+                        title="Copy"
+                      >
+                        {copiedLang === lang.code ? (
+                          <Check className="w-3 h-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  {item ? (
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
+                      {item.translatedText}
+                    </p>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                      <Loader2 className="w-3 h-3 animate-spin text-emerald-500" />
+                      <span>Loading...</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
