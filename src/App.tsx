@@ -218,6 +218,20 @@ export default function App() {
     }
   }, []);
 
+  // Ensure non-admin users can never keep or open the Admin panel
+  useEffect(() => {
+    if (!isAdmin && isAdminModalOpen) {
+      setIsAdminModalOpen(false);
+    }
+  }, [isAdmin, isAdminModalOpen]);
+
+  const handleOpenAdmin = () => {
+    if (!isAdmin) return;
+    setIsMenuOpen(false);
+    setIsAccountModalOpen(false);
+    setIsAdminModalOpen(true);
+  };
+
   // Android hardware back button handler (close modal, go to translator, or double-tap to exit)
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -1280,10 +1294,7 @@ export default function App() {
                     {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setIsMenuOpen(false);
-                          setIsAdminModalOpen(true);
-                        }}
+                        onClick={handleOpenAdmin}
                         className="w-full min-h-[34px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                       >
                         <Users className="w-3.5 h-3.5" />
@@ -2576,14 +2587,16 @@ export default function App() {
           setActiveSection("history");
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
-        onOpenAdmin={() => setIsAdminModalOpen(true)}
+        onOpenAdmin={isAdmin ? handleOpenAdmin : undefined}
       />
 
-      <AdminDashboardModal
-        isOpen={isAdminModalOpen}
-        onClose={() => setIsAdminModalOpen(false)}
-        isAdmin={isAdmin}
-      />
+      {isAdmin && isAdminModalOpen && (
+        <AdminDashboardModal
+          isOpen={isAdminModalOpen}
+          onClose={() => setIsAdminModalOpen(false)}
+          isAdmin={isAdmin}
+        />
+      )}
 
       <RewardedAdSimulationModal
         isOpen={showWebAdModal}

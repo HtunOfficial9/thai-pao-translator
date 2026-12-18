@@ -28,10 +28,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        (request.auth.token.email == 'htunofficial9@gmail.com' && request.auth.token.email_verified == true) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isSignedIn() &&
+        request.auth.token.email == 'htunofficial9@gmail.com' &&
+        request.auth.token.email_verified == true;
     }
 
     function isValidUserProfile(data) {
@@ -52,8 +51,8 @@ service cloud.firestore {
         data.userId is string && data.userId.size() <= 128 &&
         (!('id' in data) || isValidId(data.id)) &&
         (!('mode' in data) || (data.mode is string && data.mode in ['text', 'image', 'voice'])) &&
-        data.sourceLang is string && data.sourceLang in ['th', 'pao', 'my', 'shn'] &&
-        data.targetLang is string && data.targetLang in ['th', 'pao', 'my', 'shn'] &&
+        data.sourceLang is string && data.sourceLang in ['th', 'pao', 'my', 'shn', 'lo', 'kar', 'mnw'] &&
+        data.targetLang is string && data.targetLang in ['th', 'pao', 'my', 'shn', 'lo', 'kar', 'mnw'] &&
         data.sourceText is string && data.sourceText.size() <= 2500 &&
         (!('detectedLanguage' in data) || (data.detectedLanguage is string && data.detectedLanguage.size() <= 100)) &&
         data.translatedText is string && data.translatedText.size() <= 6000 &&

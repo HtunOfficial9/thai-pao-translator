@@ -38,9 +38,21 @@ googleProvider.addScope("profile");
 googleProvider.addScope("email");
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
+export function isVerifiedAdminUser(authUser: User | null = auth.currentUser): boolean {
+  if (!authUser || !authUser.email || !authUser.emailVerified) {
+    return false;
+  }
+  return authUser.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+}
+
 export function isOwnerAdmin(user: AppUser | User | null): boolean {
-  if (!user?.email) return false;
-  return user.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+  const currentAuthUser = auth.currentUser;
+  if (!isVerifiedAdminUser(currentAuthUser)) return false;
+  if (!user?.email || !user?.uid) return false;
+  return (
+    user.uid === currentAuthUser!.uid &&
+    user.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+  );
 }
 
 export function makeGmailUid(email: string): string {
@@ -157,6 +169,11 @@ export async function loginWithGmailDirect(
   if (!trimmedEmail || !trimmedEmail.includes("@")) {
     throw new Error("ကျေးဇူးပြု၍ မှန်ကန်သော Gmail လိပ်စာကို ထည့်သွင်းပေးပါ။");
   }
+  if (trimmedEmail === ADMIN_EMAIL.toLowerCase()) {
+    throw new Error(
+      "Admin အကောင့်အတွက် လုံခြုံရေးအရ 'Sign in with Google' ဖြင့်သာ အတည်ပြု ဝင်ရောက်ပေးပါ။"
+    );
+  }
   const trimmedName = displayName.trim() || trimmedEmail.split("@")[0] || "User";
   const uid = makeGmailUid(trimmedEmail);
 
@@ -165,7 +182,7 @@ export async function loginWithGmailDirect(
     email: trimmedEmail,
     displayName: trimmedName,
     photoURL: "",
-    emailVerified: true,
+    emailVerified: false,
   };
 
   // 1. Instantly persist session in localStorage so login is immediate!
@@ -189,7 +206,11 @@ export function loadSavedUserSession(): AppUser | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && parsed.email && parsed.uid) {
-      return parsed;
+      // Never trust emailVerified from localStorage; real verification comes from Firebase Auth
+      return {
+        ...parsed,
+        emailVerified: false,
+      };
     }
     return null;
   } catch {

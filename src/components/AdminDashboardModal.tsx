@@ -22,7 +22,13 @@ import {
   Globe,
   X,
 } from "lucide-react";
-import { db, handleFirestoreError, OperationType } from "../lib/firebase";
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  isOwnerAdmin,
+  OperationType,
+} from "../lib/firebase";
 import { UserAvatar } from "./UserAvatar";
 
 interface AdminUserRecord {
@@ -69,8 +75,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
   const [userHistory, setUserHistory] = useState<AdminHistoryRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  const canAccessAdmin = Boolean(isAdmin && isOwnerAdmin(auth.currentUser));
+
   const loadUsers = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!canAccessAdmin) return;
     setLoadingUsers(true);
     setError(null);
     const usersPath = "users";
@@ -104,9 +112,10 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     } finally {
       setLoadingUsers(false);
     }
-  }, [isAdmin]);
+  }, [canAccessAdmin]);
 
   const loadUserHistory = useCallback(async (u: AdminUserRecord) => {
+    if (!canAccessAdmin) return;
     setSelectedUser(u);
     setLoadingHistory(true);
     setUserHistory([]);
@@ -142,14 +151,19 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     } finally {
       setLoadingHistory(false);
     }
-  }, []);
+  }, [canAccessAdmin]);
 
   useEffect(() => {
-    if (isOpen && isAdmin) {
+    if (isOpen && canAccessAdmin) {
       setSelectedUser(null);
       loadUsers();
+    } else if (!canAccessAdmin) {
+      setSelectedUser(null);
+      setUsersList([]);
+      setUserHistory([]);
+      setTotalUsers(null);
     }
-  }, [isOpen, isAdmin, loadUsers]);
+  }, [isOpen, canAccessAdmin, loadUsers]);
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -166,7 +180,7 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     [usersList]
   );
 
-  if (!isOpen || !isAdmin) return null;
+  if (!isOpen || !canAccessAdmin) return null;
 
   const formatDate = (isoOrMs: string | number) => {
     if (!isoOrMs) return "-";

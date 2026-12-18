@@ -27,6 +27,8 @@ import {
   decodeApkLoginCode,
   syncUserProfileDoc,
   isOwnerAdmin,
+  isVerifiedAdminUser,
+  ADMIN_EMAIL,
   signOutUser,
 } from "../lib/firebase";
 import { HistoryItem } from "../types/translator";
@@ -34,6 +36,7 @@ import { HistoryItem } from "../types/translator";
 export function useFirebaseAuth() {
   const [user, setUser] = useState<AppUser | User | null>(() => loadSavedUserSession());
   const [authReady, setAuthReady] = useState(false);
+  const [authVerifiedAdmin, setAuthVerifiedAdmin] = useState(false);
   const [cloudHistory, setCloudHistory] = useState<HistoryItem[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isHandlingDeepLink, setIsHandlingDeepLink] = useState(false);
@@ -52,6 +55,7 @@ export function useFirebaseAuth() {
         tokens.accessToken
       );
       setUser(signedInUser);
+      setAuthVerifiedAdmin(isVerifiedAdminUser(auth.currentUser));
     } catch (err: any) {
       setAuthError(
         err?.message || "Google Login token ဖြင့် ဝင်ရောက်ခြင်း မအောင်မြင်ပါ။"
@@ -79,6 +83,7 @@ export function useFirebaseAuth() {
           emailVerified: currentUser.emailVerified,
         };
         setUser(appUser);
+        setAuthVerifiedAdmin(isVerifiedAdminUser(currentUser));
         if (syncedUidRef.current !== currentUser.uid) {
           syncedUidRef.current = currentUser.uid;
           syncUserProfileDoc(
@@ -89,9 +94,13 @@ export function useFirebaseAuth() {
           ).catch(() => {});
         }
       } else {
-        // Only clear if there's no saved direct Gmail session
+        setAuthVerifiedAdmin(false);
+        // Only keep saved direct Gmail session for non-admin accounts
         const saved = loadSavedUserSession();
-        if (!saved) {
+        if (!saved || saved.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+          if (saved) {
+            clearSavedUserSession();
+          }
           setUser(null);
           syncedUidRef.current = null;
           setCloudHistory([]);
@@ -179,6 +188,7 @@ export function useFirebaseAuth() {
       const signedInUser = await signInWithGoogle();
       if (signedInUser) {
         setUser(signedInUser);
+        setAuthVerifiedAdmin(isVerifiedAdminUser(auth.currentUser));
       }
       return signedInUser;
     } catch (err: any) {
@@ -202,6 +212,7 @@ export function useFirebaseAuth() {
     setAuthError(null);
     try {
       const appUser = await libLoginWithGmailDirect(email, displayName);
+      setAuthVerifiedAdmin(false);
       setUser(appUser);
       return appUser;
     } catch (err: any) {
@@ -224,6 +235,7 @@ export function useFirebaseAuth() {
       decoded.accessToken
     );
     setUser(signedInUser);
+    setAuthVerifiedAdmin(isVerifiedAdminUser(auth.currentUser));
     return signedInUser;
   }, []);
 
@@ -232,6 +244,7 @@ export function useFirebaseAuth() {
     try {
       await signOutUser();
       clearSavedUserSession();
+      setAuthVerifiedAdmin(false);
       setUser(null);
       setCloudHistory([]);
     } catch (err: any) {
@@ -305,7 +318,7 @@ export function useFirebaseAuth() {
     user,
     authReady,
     isLoggedIn: Boolean(user),
-    isAdmin: isOwnerAdmin(user),
+    isAdmin: authVerifiedAdmin && isOwnerAdmin(user),
     cloudHistory,
     isSyncing,
     isHandlingDeepLink,

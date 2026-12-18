@@ -16,7 +16,7 @@ import {
   Mail,
   Check,
 } from "lucide-react";
-import { AppUser } from "../lib/firebase";
+import { AppUser, isOwnerAdmin } from "../lib/firebase";
 import { exitApp } from "../lib/appExit";
 import { UserAvatar } from "./UserAvatar";
 
@@ -56,6 +56,7 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
   const [gmailInput, setGmailInput] = React.useState("");
   const [nameInput, setNameInput] = React.useState("");
   const isNative = Capacitor.isNativePlatform();
+  const canShowAdmin = Boolean(isAdmin && isOwnerAdmin(user));
 
   if (!isOpen) return null;
 
@@ -210,10 +211,11 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
               </div>
 
               <div className="space-y-2 pt-1">
-                {isAdmin && onOpenAdmin && (
+                {canShowAdmin && onOpenAdmin && (
                   <button
                     type="button"
                     onClick={() => {
+                      if (!canShowAdmin) return;
                       onClose();
                       onOpenAdmin();
                     }}
