@@ -29,6 +29,9 @@ const ALL_LANGUAGES_INFO: { code: LangCode; name: string; native: string; badge:
   { code: "th", name: "Thai", native: "ภาษาไทย", badge: "ไทย" },
   { code: "my", name: "Myanmar", native: "မြန်မာ", badge: "မြန်မာ" },
   { code: "shn", name: "Shan", native: "လိၵ်ႈတႆး", badge: "တႆး" },
+  { code: "lo", name: "Lao", native: "ພາສາລາວ", badge: "လာအို" },
+  { code: "kar", name: "Karen", native: "ကညီကျိာ်", badge: "ကရင်" },
+  { code: "mnw", name: "Mon", native: "ဘာသာ မန်", badge: "မွန်" },
 ];
 
 export const TranslationOutput: React.FC<TranslationOutputProps> = ({

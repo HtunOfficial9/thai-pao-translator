@@ -24,6 +24,7 @@ import {
   Monitor,
   Moon,
   Play,
+  Power,
   RefreshCw,
   Share2,
   Smartphone,
@@ -34,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
+import { App as CapApp } from "@capacitor/app";
 import { AdminDashboardModal } from "./components/AdminDashboardModal";
 import { ApkAuthBridgeView } from "./components/ApkAuthBridgeView";
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
@@ -42,7 +44,9 @@ import { RewardedAdSimulationModal } from "./components/RewardedAdSimulationModa
 import { ThemeDisplayPicker } from "./components/ThemeDisplayPicker";
 import { TranslationOutput } from "./components/TranslationOutput";
 import { UserAccountModal } from "./components/UserAccountModal";
+import { UserAvatar } from "./components/UserAvatar";
 import { VoiceInputPanel } from "./components/VoiceInputPanel";
+import { exitApp } from "./lib/appExit";
 import { useAdMobBanner } from "./hooks/useAdMobBanner";
 import { showNativeRewardedAd } from "./lib/admob";
 import { useFirebaseAuth } from "./hooks/useFirebaseAuth";
@@ -213,6 +217,65 @@ export default function App() {
       // Ignore storage error
     }
   }, []);
+
+  // Android hardware back button handler (close modal, go to translator, or double-tap to exit)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let lastBackPress = 0;
+    let listenerHandle: { remove: () => void } | null = null;
+
+    const registerBackHandler = async () => {
+      listenerHandle = await CapApp.addListener("backButton", () => {
+        if (isAccountModalOpen) {
+          setIsAccountModalOpen(false);
+          return;
+        }
+        if (isAdminModalOpen) {
+          setIsAdminModalOpen(false);
+          return;
+        }
+        if (isMenuOpen) {
+          setIsMenuOpen(false);
+          return;
+        }
+        if (showGateCodeInput) {
+          setShowGateCodeInput(false);
+          return;
+        }
+        if (showWebAdModal) {
+          setShowWebAdModal(false);
+          return;
+        }
+        if (activeSection !== "translator") {
+          setActiveSection("translator");
+          return;
+        }
+
+        const now = Date.now();
+        if (now - lastBackPress < 2000) {
+          exitApp();
+        } else {
+          lastBackPress = now;
+        }
+      });
+    };
+
+    registerBackHandler();
+
+    return () => {
+      if (listenerHandle) {
+        listenerHandle.remove();
+      }
+    };
+  }, [
+    isAccountModalOpen,
+    isAdminModalOpen,
+    isMenuOpen,
+    showGateCodeInput,
+    showWebAdModal,
+    activeSection,
+  ]);
 
   const [phraseFilter, setPhraseFilter] = useState<(typeof PHRASE_CATEGORIES)[number]>("All");
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -708,6 +771,29 @@ export default function App() {
           { label: "Market", text: "ၵႂႃႇၵၢတ်ႇ တၢင်းလႂ်ၶႃႈ" },
           { label: "Thank you", text: "ယိၼ်းၸူမ်းၶႃႈ" },
         ];
+      case "lo":
+        return [
+          { label: "Greeting", text: "ສະບາຍດີ ເປັນຈັ່ງໃດ" },
+          { label: "Price", text: "ອັນນີ້ລາຄາເທົ່າໃດ" },
+          { label: "Thank you", text: "ຂອບໃຈຫຼາຍໆ" },
+        ];
+      case "kar":
+        return [
+          { label: "Greeting", text: "မုၢ်မဆူၤ လီၤသးစှူၤ" },
+          { label: "Price", text: "တၢ်အံၣ် လီၤဘၣ်ဆံးတဘျီလဲၣ်" },
+          { label: "Thank you", text: "တၢ်မၤဘူၣ်ဒိၣ်မးလီၤ" },
+        ];
+      case "mnw":
+        return [
+          { label: "Greeting", text: "မင်္ဂလရအဵ မုက်သွောံခိုဟ်ဟာ" },
+          { label: "Price", text: "ဇာဗၞတ်ရော" },
+          { label: "Thank you", text: "တင်ဂုဏ်ရအဵ" },
+        ];
+      default:
+        return [
+          { label: "Greeting", text: "สวัสดีครับ" },
+          { label: "Thank you", text: "ขอบคุณครับ" },
+        ];
     }
   };
 
@@ -721,6 +807,14 @@ export default function App() {
         return "မြန်မာစာ ရိုက်ထည့်ပါ...";
       case "shn":
         return "တႅမ်ႈလိၵ်ႈတႆး တီႈၼႆႈ...";
+      case "lo":
+        return "ພິມຂໍ້ຄວາມພາສາລາວທີ່ນີ້...";
+      case "kar":
+        return "တဲာသးကညီကျိာ်တဖျၢၣ်အံၤ...";
+      case "mnw":
+        return "ချူစွတ်ဘာသာမန် တီဝိုတ်ဏံ...";
+      default:
+        return "Enter text here...";
     }
   };
 
@@ -734,6 +828,12 @@ export default function App() {
         return "script-burmese";
       case "shn":
         return "script-shan";
+      case "lo":
+      case "kar":
+      case "mnw":
+        return "script-burmese";
+      default:
+        return "";
     }
   };
 
@@ -754,6 +854,14 @@ export default function App() {
         return "Myanmar · မြန်မာ";
       case "shn":
         return "Shan · တႆး";
+      case "lo":
+        return "Lao · လာအို";
+      case "kar":
+        return "Karen · ကရင်";
+      case "mnw":
+        return "Mon · မွန်";
+      default:
+        return "Language";
     }
   };
 
@@ -993,9 +1101,19 @@ export default function App() {
             </form>
           )}
 
-          <p className="text-[11px] text-slate-400">
-            ไทย ↔ ပအိုဝ်ႏ · မြန်မာ · တႆး
-          </p>
+          <div className="pt-2 flex flex-col items-center gap-2">
+            <p className="text-[11px] text-slate-400">
+              ไทย ↔ ပအိုဝ်ႏ · မြန်မာ · တႆး
+            </p>
+            <button
+              type="button"
+              onClick={() => exitApp()}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <Power className="w-3.5 h-3.5 text-rose-500" />
+              <span>အက်ပ်မှ ထွက်မည် (Exit App)</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1055,17 +1173,12 @@ export default function App() {
             >
               {user ? (
                 <>
-                  {user.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt={user.displayName || "User"}
-                      className="w-5 h-5 rounded-full object-cover ring-1 ring-emerald-500"
-                    />
-                  ) : (
-                    <div className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">
-                      {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <UserAvatar
+                    photoURL={user.photoURL}
+                    displayName={user.displayName}
+                    email={user.email}
+                    size="xs"
+                  />
                   <span className="hidden sm:inline max-w-[70px] truncate text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     {user.displayName?.split(" ")[0] || "Account"}
                   </span>
@@ -1138,17 +1251,12 @@ export default function App() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        {user.photoURL ? (
-                          <img
-                            src={user.photoURL}
-                            alt={user.displayName || "User"}
-                            className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500/40"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
-                            {(user.displayName || user.email || "U").charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <UserAvatar
+                          photoURL={user.photoURL}
+                          displayName={user.displayName}
+                          email={user.email}
+                          size="md"
+                        />
                         <div className="min-w-0">
                           <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                             {user.displayName || "Google အသုံးပြုသူ"}
@@ -1273,6 +1381,17 @@ export default function App() {
             </div>
 
             <div className="p-4 admob-drawer-safe-bottom border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  exitApp();
+                }}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-bold flex items-center justify-center gap-2 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800/60"
+              >
+                <Power className="w-4 h-4 text-rose-500" />
+                <span>အက်ပ်မှ ထွက်မည် (Exit App)</span>
+              </button>
               <a
                 href={APK_DOWNLOAD_URL}
                 target="_blank"

@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { db, handleFirestoreError, OperationType } from "../lib/firebase";
+import { UserAvatar } from "./UserAvatar";
 
 interface AdminUserRecord {
   uid: string;
@@ -312,19 +313,12 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                       onClick={() => loadUserHistory(u)}
                       className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/40 hover:border-emerald-500/60 hover:bg-emerald-50/30 dark:hover:bg-slate-800 flex items-center gap-3 text-left transition-all"
                     >
-                      {u.photoURL ? (
-                        <img
-                          src={u.photoURL}
-                          alt={u.displayName}
-                          className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-slate-200 dark:ring-slate-700"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
-                          {(u.displayName || u.email || "U")
-                            .charAt(0)
-                            .toUpperCase()}
-                        </div>
-                      )}
+                      <UserAvatar
+                        photoURL={u.photoURL}
+                        displayName={u.displayName}
+                        email={u.email}
+                        size="md"
+                      />
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">

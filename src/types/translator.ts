@@ -1,6 +1,6 @@
 export type InputMode = "text" | "image" | "voice";
 
-export type LangCode = "th" | "pao" | "my" | "shn";
+export type LangCode = "th" | "pao" | "my" | "shn" | "lo" | "kar" | "mnw";
 
 export type ToneMode = "natural" | "polite" | "casual";
 

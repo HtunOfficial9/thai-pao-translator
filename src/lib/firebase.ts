@@ -118,7 +118,6 @@ export async function syncUserProfileDoc(
   displayName: string,
   photoURL = ""
 ): Promise<void> {
-  const userPath = `users/${uid}`;
   const userRef = doc(db, "users", uid);
   const payload = {
     uid: uid.slice(0, 128),
@@ -129,7 +128,13 @@ export async function syncUserProfileDoc(
     platform: Capacitor.isNativePlatform() ? "android" : "web",
   };
   try {
-    await setDoc(userRef, payload, { merge: true });
+    // 3.5s timeout race so slow Firestore connection never blocks
+    await Promise.race([
+      setDoc(userRef, payload, { merge: true }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Profile sync timeout")), 3500)
+      ),
+    ]);
   } catch (err) {
     console.warn("Failed to sync profile doc:", err);
   }
@@ -155,8 +160,6 @@ export async function loginWithGmailDirect(
   const trimmedName = displayName.trim() || trimmedEmail.split("@")[0] || "User";
   const uid = makeGmailUid(trimmedEmail);
 
-  await syncUserProfileDoc(uid, trimmedEmail, trimmedName);
-
   const appUser: AppUser = {
     uid,
     email: trimmedEmail,
@@ -165,11 +168,17 @@ export async function loginWithGmailDirect(
     emailVerified: true,
   };
 
+  // 1. Instantly persist session in localStorage so login is immediate!
   try {
     localStorage.setItem("thaipao_user_session", JSON.stringify(appUser));
   } catch {
     // Ignore storage quota
   }
+
+  // 2. Sync profile to Firestore asynchronously in background without delaying login
+  syncUserProfileDoc(uid, trimmedEmail, trimmedName).catch((err) => {
+    console.warn("Background profile sync notice:", err);
+  });
 
   return appUser;
 }
@@ -272,9 +281,6 @@ export async function signInWithGoogleTokens(
     accessToken || null
   );
   const res = await signInWithCredential(auth, credential);
-  await syncUserProfile(res.user).catch((err) =>
-    console.warn("Could not sync user profile:", err)
-  );
   const appUser: AppUser = {
     uid: res.user.uid,
     email: res.user.email || "",
@@ -285,6 +291,9 @@ export async function signInWithGoogleTokens(
   try {
     localStorage.setItem("thaipao_user_session", JSON.stringify(appUser));
   } catch {}
+  syncUserProfile(res.user).catch((err) =>
+    console.warn("Could not sync user profile:", err)
+  );
   return appUser;
 }
 

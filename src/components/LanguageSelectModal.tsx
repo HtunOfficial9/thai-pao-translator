@@ -39,6 +39,27 @@ export const AVAILABLE_LANGUAGES: LanguageOption[] = [
     subtext: "Tai Yai Shan Unicode",
     badge: "တႆး",
   },
+  {
+    code: "lo",
+    name: "Lao",
+    native: "ພາສາລາວ",
+    subtext: "Standard Lao Script (လာအို)",
+    badge: "ລາວ",
+  },
+  {
+    code: "kar",
+    name: "Karen",
+    native: "ကညီကျိာ်",
+    subtext: "S'gaw Karen Unicode (ကရင်)",
+    badge: "ကရင်",
+  },
+  {
+    code: "mnw",
+    name: "Mon",
+    native: "ဘာသာ မန်",
+    subtext: "Mon Language Unicode (မွန်)",
+    badge: "မွန်",
+  },
 ];
 
 interface LanguageSelectModalProps {
@@ -84,7 +105,7 @@ export function LanguageSelectModal({
                 {title}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Thai · Pa'O · Myanmar · Shan
+                Thai · Pa'O · Myanmar · Shan · Lao · Karen · Mon
               </p>
             </div>
           </div>

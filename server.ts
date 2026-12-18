@@ -97,7 +97,10 @@ const translationSchema = {
   ],
 };
 
-function getSystemInstruction(targetLang: "th" | "pao" | "my" | "shn", tone: string = "natural"): string {
+function getSystemInstruction(
+  targetLang: "th" | "pao" | "my" | "shn" | "lo" | "kar" | "mnw",
+  tone: string = "natural"
+): string {
   const targetName =
     targetLang === "pao"
       ? "Pa'O (ပအိုဝ်ႏ, Taunggyi / Southern Pa'O standard using authentic Myanmar-Unicode Pa'O orthography)"
@@ -105,20 +108,26 @@ function getSystemInstruction(targetLang: "th" | "pao" | "my" | "shn", tone: str
         ? "Myanmar/Burmese (မြန်မာ, standard Myanmar script)"
         : targetLang === "shn"
           ? "Shan (တႆး, standard Tai Yai script with tones)"
-          : "Thai (ภาษาไทย, standard Central Thai script)";
+          : targetLang === "lo"
+            ? "Lao (ພາສາລາວ, standard Lao script using authentic Lao orthography)"
+            : targetLang === "kar"
+              ? "Karen (ကညီကျိာ်, standard S'gaw Karen script using authentic Myanmar-Unicode Karen orthography)"
+              : targetLang === "mnw"
+                ? "Mon (ဘာသာ မန်, standard Mon script using authentic Myanmar-Unicode Mon orthography)"
+                : "Thai (ภาษาไทย, standard Central Thai script)";
   const toneInstruction =
     tone === "polite"
-      ? "Use a polite, respectful register (e.g., adding ဩ / ဗွေႏ in Pa'O, ပါ/ခင်ဗျာ/ရှင် in Burmese, ၶႃႈ in Shan, or ครับ/ค่ะ in Thai)."
+      ? "Use a polite, respectful register (e.g., adding ဩ / ဗွေႏ in Pa'O, ပါ/ခင်ဗျာ/ရှင် in Burmese, ၶႃႈ in Shan, ເຈົ້າ / ໂດຍ in Lao, မုၢ်မဆူၤ / မၤဘူၣ် in Karen, ရအဵ in Mon, or ครับ/ค่ะ in Thai)."
       : tone === "casual"
         ? "Use a natural, informal everyday register among friends or loved ones (do NOT append formal particles unless required; use natural casual phrasing)."
         : "Use a natural, clear, widely understood register suitable for daily communication.";
 
   return [
-    `You are an expert multilingual linguist specializing in Thai (ภาษาไทย), Pa'O (ပအိုဝ်ႏ, Taunggyi / Southern Pa'O standard), Myanmar/Burmese (မြန်မာ), and Shan (တႆး).`,
+    `You are an expert multilingual linguist specializing in Thai (ภาษาไทย), Pa'O (ပအိုဝ်ႏ), Myanmar/Burmese (မြန်မာ), Shan (တႆး), Lao (ພາສາລາວ), Karen (ကညီကျိာ် / စကောကရင်), and Mon (ဘာသာ မန်).`,
     `Translate EVERY sentence and phrase in the user's input completely and accurately into ${targetName}. Never skip, truncate, or refuse ordinary questions, slang, idioms, or emotional messages.`,
     toneInstruction,
-    `COMPREHENSIVE MULTILINGUAL & PA'O VOCABULARY REFERENCE:`,
-    `- Burmese & Shan support: Accurately translate input text whether written in Thai, Pa'O, Burmese, or Shan into the requested target language (${targetName}).`,
+    `COMPREHENSIVE MULTILINGUAL VOCABULARY REFERENCE:`,
+    `- Multilingual support: Accurately translate input text whether written in Thai, Pa'O, Burmese, Shan, Lao, Karen, Mon, or English into the requested target language (${targetName}).`,
     `- Pronouns & Family: ခွေ / ခွေသွဉ်း = I / me (ฉัน/ผม/ငါ); နာꩻ = you (คุณ/เธอ/မင်း/สู); နီ = we (เรา/ငါတို့); ဝွေꩻ = he/she/they (เขา/သူ); ဝေး = older sibling (พี่/အစ်ကို/အစ်မ); ဖူး = younger sibling (น้อง/ညီ/ညီမ); မွိုး = mother (แม่/အမေ); ဖါ = father (พ่อ/အဖေ); သွꩻ = friend (เพื่อน/သူငယ်ချင်း).`,
     `- Love & Feelings: ရက် = love (รัก/ချစ်); သꩻရေꩻ = happy (ดีใจ/ပျော်ရွှင်); ပျောႏ = happy/fun (สนุก); သꩻလျား = angry (โกรธ/စိတ်တို); သꩻတဟဝ်တဝ်း = sad (เสียใจ/ဝမ်းနည်း); မဉ် = want to (อยาก); လိုႏ = need (ต้องการ/လိုချင်); ငမ်း = afraid (กลัว).`,
     `- Health & State: ဟဝ် / အဝ်ႏဟဝ် = good/well (ดี/สบายดี/ကောင်း); ဆာ = sick (ป่วย/နာ); ရွိုး = tired (เหนื่อย); ဟို့ꩻခိုး = hungry (หิวข้าว).`,
@@ -127,11 +136,14 @@ function getSystemInstruction(targetLang: "th" | "pao" | "my" | "shn", tone: str
     `- Time & Days: ဟန်ႏနီꩻ = today (วันนี้); မွူးရဝ်ꩻ = tomorrow (พรุ่งนี้); မဟာ = yesterday (เมื่อวาน); ယိုခါ = now (ตอนนี้); ဟန်ႏဟာ = tonight/this evening (คืนนี้/เย็นนี้); မွူးရဝ်ꩻခိုႏ = tomorrow morning (พรุ่งนี้เช้า).`,
     `- Particles & Modifiers: ဒျာႏ (or ဒုား / ဒျား) = indeed/focus particle; ကွို့ꩻ (or ကွို့.) / လွုမ်ꩻ = only/just (แค่/เพียงแค่/เท่านั้น); ငါႏ (or ငါး) / မွေးစွဉ်ႏထာꩻ (or မွေးစွဉ်းထာꩻ) / တန် = very/really (มาก/มากๆ); အွီႏ / အွီး = delicious (อร่อย); တောင်ꩻပြန်ႏ = sorry/excuse me (ขอโทษ); ကေꩻဇူꩻတင်ႏ = thank you (ขอบคุณ).`,
     `CRITICAL ORTHOGRAPHY & AUTO-DETECTION RULES:`,
-    `- Always auto-detect the actual input language (Pa'O, Thai, Burmese, English, Shan, or mixed language) even if the user did not switch the UI source language toggle, and translate everything accurately into ${targetName}.`,
-    `- Recognize both formal Taunggyi Pa'O Unicode orthography (tone marks U+108F 'ႏ', U+1086 'ꩻ') AND casual, Burmese-influenced, or Zawgyi-keyboard Pa'O spellings (e.g., ရက်နေဟောင်းဝေးဖူးမူး, လ.ဒုားကွို့.၁၃၅ဝဝဒုား, အွီးမွေးစွဉ်းထာꩻဩ). Analyze every syllable phonetically and contextually.`,
+    `- Always auto-detect the actual input language (Pa'O, Thai, Burmese, Shan, Lao, Karen, Mon, English, or mixed language) even if the user did not switch the UI source language toggle, and translate everything accurately into ${targetName}.`,
+    `- Recognize both formal Taunggyi Pa'O Unicode orthography (tone marks U+108F 'ႏ', U+1086 'ꩻ') AND casual, Burmese-influenced, or Zawgyi-keyboard Pa'O spellings. Analyze every syllable phonetically and contextually.`,
     `- When translating into Pa'O, write authentic Pa'O using standard Myanmar-Unicode Pa'O script (including proper Pa'O tone marks 'ႏ', 'ꩻ', 'း', '့', e.g., မင်္ဂလာႏဒျာႏဩ, ကေꩻဇူꩻတင်ႏငါႏဩ, နာꩻအဝ်ႏဟဝ်နေဟောင်း). Do NOT substitute Burmese words where distinct Pa'O vocabulary exists.`,
     `- When translating into Myanmar/Burmese, write authentic, natural standard Burmese script.`,
     `- When translating into Shan, write authentic Shan (Tai Yai) script with proper tone marks (e.g., မႂ်ႇသုင်ၶႃႈ, ယိၼ်းၸူမ်းၶႃႈ).`,
+    `- When translating into Lao, write authentic Lao script (ພາສາລາວ) with proper orthography (e.g., ສະບາຍດີ, ຂອບໃຈຫຼາຍໆ).`,
+    `- When translating into Karen, write authentic S'gaw Karen script (ကညီကျိာ်) with proper Karen tone markers (e.g., မုၢ်မဆူၤ, တၢ်မၤဘူၣ်ဒိၣ်မး).`,
+    `- When translating into Mon, write authentic Mon script (ဘာသာ မန်) with standard Mon orthography (e.g., မင်္ဂလရအဵ, တင်ဂုဏ်ရအဵ).`,
     `- When translating into Thai, write natural, idiomatic Thai script strictly matching the requested tone.`,
     `- Provide a clear, readable romanized phonetic pronunciation for the translated output.`,
     `- Provide up to 5 concise items in wordBreakdown showing key words or expressions from the translation.`,
@@ -531,7 +543,7 @@ async function startServer() {
 
   const translationCache = new Map<string, TranslationResult>();
 
-  const VALID_TARGET_LANGS = new Set(["th", "pao", "my", "shn"]);
+  const VALID_TARGET_LANGS = new Set(["th", "pao", "my", "shn", "lo", "kar", "mnw"]);
 
   app.post("/api/translate-text", async (req, res) => {
     if (!ensureApiKeyConfigured(res)) return;
@@ -542,7 +554,9 @@ async function startServer() {
       return;
     }
     if (!VALID_TARGET_LANGS.has(targetLang)) {
-      res.status(400).json({ error: "targetLang must be 'th', 'pao', 'my', or 'shn'." });
+      res.status(400).json({
+        error: "targetLang must be 'th', 'pao', 'my', 'shn', 'lo', 'kar', or 'mnw'.",
+      });
       return;
     }
 
@@ -556,19 +570,28 @@ async function startServer() {
 
     const sourceHint =
       sourceLang === "th"
-        ? "Expected source hint: Thai (if the actual input is Pa'O, Burmese, Shan, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
+        ? "Expected source hint: Thai (if the actual input is Pa'O, Burmese, Shan, Lao, Karen, Mon, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
         : sourceLang === "pao"
-          ? "Expected source hint: Pa'O (if the actual input is Thai, Burmese, Shan, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
+          ? "Expected source hint: Pa'O (if the actual input is Thai, Burmese, Shan, Lao, Karen, Mon, English, or mixed text, auto-detect its true language and still translate it completely into the target language)."
           : sourceLang === "my"
-            ? "Expected source hint: Myanmar/Burmese (if actual input is Pa'O, Thai, Shan, English, or mixed text, auto-detect its true language and translate completely into target language)."
+            ? "Expected source hint: Myanmar/Burmese (if actual input is Pa'O, Thai, Shan, Lao, Karen, Mon, English, or mixed text, auto-detect its true language and translate completely into target language)."
             : sourceLang === "shn"
-              ? "Expected source hint: Shan (if actual input is Pa'O, Thai, Burmese, English, or mixed text, auto-detect its true language and translate completely into target language)."
-              : "Auto-detect the source language (Thai, Pa'O, Burmese, Shan, or English).";
+              ? "Expected source hint: Shan (if actual input is Pa'O, Thai, Burmese, Lao, Karen, Mon, English, or mixed text, auto-detect its true language and translate completely into target language)."
+              : sourceLang === "lo"
+                ? "Expected source hint: Lao (if actual input is Thai, Pa'O, Burmese, Shan, Karen, Mon, English, or mixed text, auto-detect its true language and translate completely into target language)."
+                : sourceLang === "kar"
+                  ? "Expected source hint: Karen (if actual input is Pa'O, Burmese, Thai, Shan, Lao, Mon, English, or mixed text, auto-detect its true language and translate completely into target language)."
+                  : sourceLang === "mnw"
+                    ? "Expected source hint: Mon (if actual input is Burmese, Pa'O, Thai, Shan, Lao, Karen, English, or mixed text, auto-detect its true language and translate completely into target language)."
+                    : "Auto-detect the source language (Thai, Pa'O, Burmese, Shan, Lao, Karen, Mon, or English).";
 
     try {
       const parsed = await generateAndParseTranslation(
         `${sourceHint}\n\nTranslate the entire following input completely:\n"""\n${trimmedText}\n"""`,
-        getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
+        getSystemInstruction(
+          targetLang as "th" | "pao" | "my" | "shn" | "lo" | "kar" | "mnw",
+          tone
+        ),
         "Empty response received from translation model.",
         true,
       );
@@ -594,7 +617,9 @@ async function startServer() {
       return;
     }
     if (!VALID_TARGET_LANGS.has(targetLang)) {
-      res.status(400).json({ error: "targetLang must be 'th', 'pao', 'my', or 'shn'." });
+      res.status(400).json({
+        error: "targetLang must be 'th', 'pao', 'my', 'shn', 'lo', 'kar', or 'mnw'.",
+      });
       return;
     }
 
@@ -607,7 +632,13 @@ async function startServer() {
           ? "Myanmar/Burmese"
           : targetLang === "shn"
             ? "Shan"
-            : "Thai";
+            : targetLang === "lo"
+              ? "Lao"
+              : targetLang === "kar"
+                ? "Karen"
+                : targetLang === "mnw"
+                  ? "Mon"
+                  : "Thai";
 
     try {
       const parsed = await generateAndParseTranslation(
@@ -624,7 +655,10 @@ async function startServer() {
             },
           ],
         },
-        getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
+        getSystemInstruction(
+          targetLang as "th" | "pao" | "my" | "shn" | "lo" | "kar" | "mnw",
+          tone
+        ),
         "Could not extract or translate text from the image.",
         true,
       );
@@ -651,7 +685,9 @@ async function startServer() {
       return;
     }
     if (!VALID_TARGET_LANGS.has(targetLang)) {
-      res.status(400).json({ error: "targetLang must be 'th', 'pao', 'my', or 'shn'." });
+      res.status(400).json({
+        error: "targetLang must be 'th', 'pao', 'my', 'shn', 'lo', 'kar', or 'mnw'.",
+      });
       return;
     }
 
@@ -661,7 +697,13 @@ async function startServer() {
         ? "Transcribe the spoken Thai audio verbatim. Output only the transcribed text with no extra commentary."
         : sourceLang === "pao"
           ? "Transcribe the spoken Pa'O audio accurately in Myanmar-Unicode Pa'O script. Output only the transcribed text with no extra commentary."
-          : "Transcribe the spoken audio accurately in its original language (Thai, Pa'O, Burmese, or English). Output only the transcribed text with no extra commentary.";
+          : sourceLang === "lo"
+            ? "Transcribe the spoken Lao audio accurately in Lao script. Output only the transcribed text with no extra commentary."
+            : sourceLang === "kar"
+              ? "Transcribe the spoken Karen audio accurately in S'gaw Karen script. Output only the transcribed text with no extra commentary."
+              : sourceLang === "mnw"
+                ? "Transcribe the spoken Mon audio accurately in Mon script. Output only the transcribed text with no extra commentary."
+                : "Transcribe the spoken audio accurately in its original language (Thai, Pa'O, Burmese, Shan, Lao, Karen, Mon, or English). Output only the transcribed text with no extra commentary.";
 
     try {
       let transcript = "";
@@ -698,11 +740,14 @@ async function startServer() {
                 },
               },
               {
-                text: `Listen carefully to this spoken audio (which may be Thai, Pa'O, Burmese, Shan, or English). Transcribe the exact spoken words into sourceText, detect the spoken language, and translate it completely into the requested target language (${targetLang}).`,
+                text: `Listen carefully to this spoken audio (which may be Thai, Pa'O, Burmese, Shan, Lao, Karen, Mon, or English). Transcribe the exact spoken words into sourceText, detect the spoken language, and translate it completely into the requested target language (${targetLang}).`,
               },
             ],
           },
-          getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
+          getSystemInstruction(
+            targetLang as "th" | "pao" | "my" | "shn" | "lo" | "kar" | "mnw",
+            tone
+          ),
           "No speech was detected in the recording. Please speak closer to your microphone and try again.",
           true,
         );
@@ -718,7 +763,10 @@ async function startServer() {
 
       const parsed = await generateAndParseTranslation(
         `Transcribed speech (${sourceLang === "auto" ? "auto-detected" : sourceLang}):\n"""\n${transcript}\n"""\nTranslate this transcribed speech completely and accurately.`,
-        getSystemInstruction(targetLang as "th" | "pao" | "my" | "shn", tone),
+        getSystemInstruction(
+          targetLang as "th" | "pao" | "my" | "shn" | "lo" | "kar" | "mnw",
+          tone
+        ),
         "Failed to translate transcribed speech.",
         true,
       );

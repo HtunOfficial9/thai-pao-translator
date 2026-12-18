@@ -4,6 +4,7 @@ import { User } from "firebase/auth";
 import {
   X,
   LogOut,
+  Power,
   Cloud,
   CheckCircle2,
   ShieldCheck,
@@ -16,6 +17,8 @@ import {
   Check,
 } from "lucide-react";
 import { AppUser } from "../lib/firebase";
+import { exitApp } from "../lib/appExit";
+import { UserAvatar } from "./UserAvatar";
 
 interface UserAccountModalProps {
   isOpen: boolean;
@@ -162,19 +165,12 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
             <div className="space-y-4">
               {/* Profile Card */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center gap-3.5">
-                {user.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName || "User"}
-                    className="w-12 h-12 rounded-full ring-2 ring-emerald-500/30 object-cover"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-lg shadow-inner">
-                    {(user.displayName || user.email || "U")
-                      .charAt(0)
-                      .toUpperCase()}
-                  </div>
-                )}
+                <UserAvatar
+                  photoURL={user.photoURL}
+                  displayName={user.displayName}
+                  email={user.email}
+                  size="lg"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
@@ -252,6 +248,18 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                     <LogOut className="w-4 h-4 text-slate-500" />
                   )}
                   <span>အကောင့်မှ ထွက်မည် (Sign Out)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    exitApp();
+                  }}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 dark:bg-slate-800 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-bold flex items-center justify-center gap-2 transition-colors border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:border-rose-800/60"
+                >
+                  <Power className="w-4 h-4 text-rose-500" />
+                  <span>အက်ပ်မှ ထွက်မည် (Exit App)</span>
                 </button>
               </div>
             </div>
