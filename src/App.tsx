@@ -27,6 +27,7 @@ import {
   Power,
   RefreshCw,
   Share2,
+  ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
@@ -40,6 +41,7 @@ import { AdminDashboardModal } from "./components/AdminDashboardModal";
 import { ApkAuthBridgeView } from "./components/ApkAuthBridgeView";
 import { ImageCapturePanel } from "./components/ImageCapturePanel";
 import { LanguageSelectModal } from "./components/LanguageSelectModal";
+import { PrivacyPolicySection } from "./components/PrivacyPolicySection";
 import { RewardedAdSimulationModal } from "./components/RewardedAdSimulationModal";
 import { ThemeDisplayPicker } from "./components/ThemeDisplayPicker";
 import { TranslationOutput } from "./components/TranslationOutput";
@@ -120,6 +122,7 @@ type AppSection =
   | "share"
   | "contact"
   | "about"
+  | "privacy"
   | "update";
 
 const MODE_TABS: {
@@ -1348,6 +1351,7 @@ export default function App() {
                       { id: "update", label: "Check for Updates", icon: RefreshCw },
                       { id: "contact", label: "Contact Us", icon: Mail },
                       { id: "about", label: "About Us", icon: Info },
+                      { id: "privacy", label: "Privacy Policy", icon: ShieldCheck },
                     ] as const
                   ).map((item) => {
                     const Icon = item.icon;
@@ -2390,9 +2394,21 @@ export default function App() {
                     )}
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => navigateSection("privacy")}
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 border border-emerald-200/80 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Privacy Policy &amp; ၁၃ နှစ်တာ ခရီးစဉ် (ပအိုဝ်ႏ / မြန်မာ / EN)</span>
+                </button>
               </div>
             </div>
           </section>
+        )}
+
+        {activeSection === "privacy" && (
+          <PrivacyPolicySection onBack={() => navigateSection("translator")} />
         )}
 
         {activeSection === "update" && (
