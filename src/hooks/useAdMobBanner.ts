@@ -6,10 +6,8 @@ export function useAdMobBanner() {
   const [heightPx, setHeightPx] = useState(0);
 
   useEffect(() => {
-    return startAdMobBanner((nextStatus, nextHeight) => {
-      setStatus(nextStatus);
-      setHeightPx(nextHeight);
-    });
+    // Banner ad removed per user request
+    return () => {};
   }, []);
 
   return {
