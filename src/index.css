@@ -96,6 +96,54 @@
   border-radius: 0.84rem;
 }
 
+.led-card-wrapper {
+  position: relative;
+  border-radius: 0.9rem;
+  isolation: isolate;
+}
+
+.led-card-glow {
+  position: absolute;
+  inset: -2px;
+  border-radius: 1rem;
+  overflow: hidden;
+  filter: blur(7px);
+  opacity: 0.5;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.led-card-border {
+  position: relative;
+  border-radius: 0.9rem;
+  padding: 2px;
+  overflow: hidden;
+  z-index: 1;
+  height: 100%;
+}
+
+.led-card-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: 0.78rem;
+  height: 100%;
+}
+
+.led-spinner-profile {
+  animation-duration: 3.6s;
+}
+
+.led-spinner-stat-a {
+  animation-duration: 3.8s;
+  animation-delay: -1.2s;
+}
+
+.led-spinner-stat-b {
+  animation-duration: 3.8s;
+  animation-delay: -2.5s;
+  animation-direction: reverse;
+}
+
 .admob-safe-bottom {
   padding-bottom: calc(var(--admob-banner-height, 0px) + env(safe-area-inset-bottom, 0px) + 0.75rem);
   transition: padding-bottom 220ms ease;

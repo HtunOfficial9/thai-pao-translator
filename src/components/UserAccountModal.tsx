@@ -164,49 +164,73 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
 
           {user ? (
             <div className="space-y-4">
-              {/* Profile Card */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center gap-3.5">
-                <UserAvatar
-                  photoURL={user.photoURL}
-                  displayName={user.displayName}
-                  email={user.email}
-                  size="lg"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                      {user.displayName || "Google အသုံးပြုသူ"}
-                    </span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              {/* Profile Card with RGBY LED border */}
+              <div className="led-input-wrapper">
+                <div className="led-input-glow" aria-hidden="true">
+                  <div className="led-spinner led-spinner-profile" />
+                </div>
+                <div className="led-input-border">
+                  <div className="led-spinner led-spinner-profile" aria-hidden="true" />
+                  <div className="led-input-inner p-4 bg-slate-50 dark:bg-slate-800 flex items-center gap-3.5">
+                    <UserAvatar
+                      photoURL={user.photoURL}
+                      displayName={user.displayName}
+                      email={user.email}
+                      size="lg"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+                          {user.displayName || "Google အသုံးပြုသူ"}
+                        </span>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {user.email}
+                      </p>
+                      <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        Cloud စင့်ခ် ဖြစ်နေပါပြီ
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {user.email}
-                  </p>
-                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                    <Sparkles className="w-2.5 h-2.5" />
-                    Cloud စင့်ခ် ဖြစ်နေပါပြီ
-                  </span>
                 </div>
               </div>
 
-              {/* Data Status */}
-              <div className="grid grid-cols-2 gap-2 text-center">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/40">
-                  <span className="block text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                    {cloudHistoryCount}
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    သိမ်းထားသော ဘာသာပြန်
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/40">
-                  <div className="flex items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span className="text-sm font-bold">စိတ်ချရ</span>
+              {/* Data Status with RGBY LED borders */}
+              <div className="grid grid-cols-2 gap-2.5 text-center">
+                <div className="led-card-wrapper">
+                  <div className="led-card-glow" aria-hidden="true">
+                    <div className="led-spinner led-spinner-stat-a" />
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    အလိုအလျောက် သိမ်းဆည်း
-                  </span>
+                  <div className="led-card-border">
+                    <div className="led-spinner led-spinner-stat-a" aria-hidden="true" />
+                    <div className="led-card-inner p-3 bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center">
+                      <span className="block text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                        {cloudHistoryCount}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        သိမ်းထားသော ဘာသာပြန်
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="led-card-wrapper">
+                  <div className="led-card-glow" aria-hidden="true">
+                    <div className="led-spinner led-spinner-stat-b" />
+                  </div>
+                  <div className="led-card-border">
+                    <div className="led-spinner led-spinner-stat-b" aria-hidden="true" />
+                    <div className="led-card-inner p-3 bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center">
+                      <div className="flex items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400">
+                        <ShieldCheck className="w-4 h-4" />
+                        <span className="text-sm font-bold">စိတ်ချရ</span>
+                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        အလိုအလျောက် သိမ်းဆည်း
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 

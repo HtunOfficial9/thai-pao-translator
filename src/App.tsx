@@ -897,7 +897,12 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F6F8F9] dark:bg-slate-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin" />
+          <img
+            src="/app-icon.png"
+            alt="Thai-PaO"
+            className="w-16 h-16 object-contain drop-shadow-md"
+          />
+          <div className="w-7 h-7 rounded-full border-3 border-emerald-600 border-t-transparent animate-spin" />
           <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
             {isHandlingDeepLink
               ? "Google အကောင့် ချိတ်ဆက်နေပါသည်..."
@@ -912,9 +917,11 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-[#F6F8F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 space-y-5 text-center animate-in fade-in zoom-in-95 duration-300">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
-            <Cloud className="w-7 h-7" />
-          </div>
+          <img
+            src="/app-icon.png"
+            alt="Thai-PaO"
+            className="w-20 h-20 mx-auto object-contain drop-shadow-lg"
+          />
 
           <div className="space-y-1.5">
             <h1 className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-display">
@@ -1159,8 +1166,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateSection("translator")}
-              className="text-left whitespace-nowrap shrink-0"
+              className="flex items-center gap-2 text-left whitespace-nowrap shrink-0"
             >
+              <img
+                src="/app-icon.png"
+                alt=""
+                className="w-7 h-7 object-contain drop-shadow-xs shrink-0"
+              />
               <span className="text-base font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400 font-display">
                 Thai-PaO
               </span>
@@ -1244,13 +1256,20 @@ export default function App() {
           <aside className="relative z-10 w-[86%] max-w-xs h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between overflow-y-auto shadow-xl">
             <div className="p-4 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <h2 className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-display">
-                    Thai-PaO Menu
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                    ไทย ↔ ပအိုဝ်ႏ · မြန်မာ · တႆး{CURRENT_APP_VERSION ? ` · v${CURRENT_APP_VERSION}` : " Translator"}
-                  </p>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src="/app-icon.png"
+                    alt="Thai-PaO"
+                    className="w-10 h-10 object-contain drop-shadow-sm shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-display truncate">
+                      Thai-PaO Menu
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                      ไทย ↔ ပအိုဝ်ႏ · မြန်မာ · တႆး{CURRENT_APP_VERSION ? ` · v${CURRENT_APP_VERSION}` : " Translator"}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1262,74 +1281,82 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Google Account Card */}
-              <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 shadow-sm">
-                {user ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <UserAvatar
-                          photoURL={user.photoURL}
-                          displayName={user.displayName}
-                          email={user.email}
-                          size="md"
-                        />
-                        <div className="min-w-0">
-                          <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                            {user.displayName || "Google အသုံးပြုသူ"}
-                          </span>
-                          <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                            Cloud ဒေတာ စင့်ခ်ပြီး ({cloudHistory.length})
+              {/* Google Account Card with RGBY LED border */}
+              <div className="led-input-wrapper">
+                <div className="led-input-glow" aria-hidden="true">
+                  <div className="led-spinner led-spinner-profile" />
+                </div>
+                <div className="led-input-border">
+                  <div className="led-spinner led-spinner-profile" aria-hidden="true" />
+                  <div className="led-input-inner p-3 bg-emerald-50 dark:bg-slate-800">
+                    {user ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar
+                              photoURL={user.photoURL}
+                              displayName={user.displayName}
+                              email={user.email}
+                              size="md"
+                            />
+                            <div className="min-w-0">
+                              <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {user.displayName || "Google အသုံးပြုသူ"}
+                              </span>
+                              <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
+                                Cloud ဒေတာ စင့်ခ်ပြီး ({cloudHistory.length})
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsMenuOpen(false);
+                              setIsAccountModalOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0 hover:bg-emerald-50 dark:hover:bg-slate-700 shadow-xs"
+                          >
+                            အကောင့်
+                          </button>
+                        </div>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={handleOpenAdmin}
+                            className="w-full min-h-[34px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Admin · Login ဝင်သူနှင့် ဒေတာကြည့်မည်</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                            <Cloud className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                            Google ဖြင့် အကောင့်ဝင်ပါ
                           </span>
                         </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                          ဘာသာပြန်ဒေတာနှင့် မှတ်တမ်းများကို Cloud တွင် သိမ်းဆည်းထားနိုင်မည်။
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMenuOpen(false);
+                            setIsAccountModalOpen(true);
+                          }}
+                          className="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition-colors"
+                        >
+                          <span>Google Login ဝင်မည်</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsMenuOpen(false);
-                          setIsAccountModalOpen(true);
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0 hover:bg-emerald-50 shadow-xs"
-                      >
-                        အကောင့်
-                      </button>
-                    </div>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={handleOpenAdmin}
-                        className="w-full min-h-[34px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>Admin · Login ဝင်သူနှင့် ဒေတာကြည့်မည်</span>
-                      </button>
                     )}
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                        <Cloud className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                        Google ဖြင့် အကောင့်ဝင်ပါ
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
-                      ဘာသာပြန်ဒေတာနှင့် မှတ်တမ်းများကို Cloud တွင် သိမ်းဆည်းထားနိုင်မည်။
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        setIsAccountModalOpen(true);
-                      }}
-                      className="w-full min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition-colors"
-                    >
-                      <span>Google Login ဝင်မည်</span>
-                    </button>
-                  </div>
-                )}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -2343,9 +2370,11 @@ export default function App() {
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center text-teal-700 dark:text-teal-400 shrink-0">
-                  <Info className="w-5 h-5" />
-                </div>
+                <img
+                  src="/app-icon.png"
+                  alt="Thai-PaO"
+                  className="w-12 h-12 object-contain drop-shadow-sm shrink-0"
+                />
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white font-display truncate">
                     Thai-PaO Translator
