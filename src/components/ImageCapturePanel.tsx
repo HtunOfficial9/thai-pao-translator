@@ -191,39 +191,47 @@ export const ImageCapturePanel: React.FC<ImageCapturePanelProps> = ({
           </button>
         </div>
       ) : (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`rounded-xl border-2 border-dashed transition-colors min-h-[170px] p-4 flex flex-col items-center justify-center text-center gap-2.5 ${
-            isDragging
-              ? "border-teal-600 bg-teal-50/60 dark:bg-teal-950/30"
-              : "border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hover:border-slate-400 dark:hover:border-slate-600"
-          }`}
-        >
-          <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-teal-700 dark:text-teal-400">
-            <ImagePlus className="w-5 h-5" />
+        <div className="led-input-wrapper">
+          <div className="led-input-glow" aria-hidden="true">
+            <div className="led-spinner" />
           </div>
-          <div className="space-y-1 max-w-xs">
-            <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Capture or upload a sign, menu, or page
-            </p>
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Translates Thai, Pa&apos;O, Burmese, or English text into{" "}
-              {targetLang === "pao" ? "Pa'O (ပအိုဝ်ႏ)" : "Thai (ไทย)"}.
-            </p>
+          <div className="led-input-border">
+            <div className="led-spinner" aria-hidden="true" />
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={`led-input-inner transition-colors min-h-[170px] p-4 flex flex-col items-center justify-center text-center gap-2.5 ${
+                isDragging
+                  ? "bg-teal-50 dark:bg-teal-950"
+                  : "bg-slate-50 dark:bg-slate-900"
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                <ImagePlus className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 max-w-xs">
+                <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Capture or upload a sign, menu, or page
+                </p>
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Translates Thai, Pa&apos;O, Burmese, or English text into{" "}
+                  {targetLang === "pao" ? "Pa'O (ပအိုဝ်ႏ)" : "Thai (ไทย)"}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 border border-emerald-500 shadow-sm shadow-emerald-600/25 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-emerald-500"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Browse image</span>
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-teal-700"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Browse image</span>
-          </button>
         </div>
       )}
 

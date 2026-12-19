@@ -201,29 +201,37 @@ export const VoiceInputPanel: React.FC<VoiceInputPanelProps> = ({
         aria-label="Upload audio clip to translate"
       />
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 min-h-[170px] p-4 flex flex-col items-center justify-center text-center gap-4">
-        <div className="flex items-end justify-center gap-1.5 h-12 w-full max-w-xs" aria-hidden="true">
-          {levels.map((level, index) => (
-            <div
-              key={index}
-              className={`w-2 rounded-sm transition-transform duration-75 origin-bottom ${
-                isRecording ? "bg-emerald-600 dark:bg-emerald-400" : "bg-slate-300 dark:bg-slate-600"
-              }`}
-              style={{
-                height: "100%",
-                transform: `scaleY(${level})`,
-              }}
-            />
-          ))}
+      <div className="led-input-wrapper">
+        <div className="led-input-glow" aria-hidden="true">
+          <div className="led-spinner" />
         </div>
+        <div className="led-input-border">
+          <div className="led-spinner" aria-hidden="true" />
+          <div className="led-input-inner bg-slate-50 dark:bg-slate-900 min-h-[170px] p-4 flex flex-col items-center justify-center text-center gap-4">
+            <div className="flex items-end justify-center gap-1.5 h-12 w-full max-w-xs" aria-hidden="true">
+              {levels.map((level, index) => (
+                <div
+                  key={index}
+                  className={`w-2 rounded-sm transition-transform duration-75 origin-bottom ${
+                    isRecording ? "bg-emerald-600 dark:bg-emerald-400" : "bg-slate-300 dark:bg-slate-600"
+                  }`}
+                  style={{
+                    height: "100%",
+                    transform: `scaleY(${level})`,
+                  }}
+                />
+              ))}
+            </div>
 
-        <div className="space-y-1">
-          <div className="text-base font-semibold font-mono-tabular text-slate-900 dark:text-slate-100">
-            {isRecording ? `Recording · ${formatDuration(elapsedSec)}` : isLoading ? "Transcribing & translating..." : "Ready for voice input"}
+            <div className="space-y-1">
+              <div className="text-base font-semibold font-mono-tabular text-slate-900 dark:text-slate-100">
+                {isRecording ? `Recording · ${formatDuration(elapsedSec)}` : isLoading ? "Transcribing & translating..." : "Ready for voice input"}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed">
+                Speak in {speakingLanguageLabel} to translate into {targetLanguageLabel}.
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed">
-            Speak in {speakingLanguageLabel} to translate into {targetLanguageLabel}.
-          </p>
         </div>
       </div>
 
