@@ -13,7 +13,7 @@ export const APK_DOWNLOAD_URL =
 export const APK_RELEASES_URL =
   "https://github.com/paoh50311/thai-pao-translator/releases/tag/latest";
 export const CONTACT_EMAIL = "htunofficial9@gmail.com";
-export const CONTACT_FACEBOOK_URL = "https://www.facebook.com/share/1Ct7ps9Vcj/";
+export const CONTACT_FACEBOOK_URL = "https://www.facebook.com/share/18mTB7wKRS/";
 export const CONTACT_MESSENGER_URL = "https://m.me/HtunOfficial9";
 
 export type ShareOutcome = "shared" | "copied" | "unavailable";
