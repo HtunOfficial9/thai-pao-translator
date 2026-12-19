@@ -16,8 +16,10 @@ import {
   UserCheck,
 } from "lucide-react";
 import {
+  APP_PUBLIC_URL,
   CONTACT_EMAIL,
   CONTACT_FACEBOOK_URL,
+  PRIVACY_POLICY_DOCS_URL,
   copyTextToClipboard,
 } from "../lib/share";
 
@@ -58,6 +60,10 @@ interface PolicyContent {
   emailButtonLabel: string;
   facebookButtonLabel: string;
   copyFacebookLabel: string;
+  docsTitle: string;
+  docsDesc: string;
+  openDocsLabel: string;
+  copyDocsLabel: string;
 }
 
 const THIRD_PARTY_LINKS = [
@@ -102,9 +108,9 @@ const POLICY_CONTENT: Record<PolicyLang, PolicyContent> = {
         icon: "permissions",
         title: "၂။ ဖုန်းခွင့်ပြုချက်ဖုံႏ (App Permissions)",
         body: [
-          "အင်တာနက် (INTERNET): ဘာႏသာႏပြန်ႏအီတာႏ၊ Cloud စင့်ခ်လုပ်အီတာႏ တွမ်ႏ အက်ပ်လုပ်ဆောင်မုꩻဖုံႏအတွက်။",
+          "အင်တာနက် (INTERNET): ဘာႏသာႏပြန်ႏအီတာႏ၊ Cloud ချိတ်ဆက်သိမ်းအီတာႏ တွမ်ႏ အက်ပ်လုပ်ဆောင်မုꩻဖုံႏအတွက်။",
           "ကင်မရာ (CAMERA): လိတ်ပါဒါႏ ဓာတ်ပုံႏဖုံႏ တွဲႏပီး ဘာႏသာႏပြန်ႏအီတာႏ (နာꩻကနျꩻသုံꩻခါလွုမ်ꩻ)။",
-          "မိုက်ခရိုဖုန်း / ငဝ်း (RECORD_AUDIO): ငဝ်းတွမ်ႏ ဘာႏသာႏပြန်ႏအီတာႏ တွမ်ႏ အငဝ်းထန်ႏဖတ်ပျꩻအီတာႏ (နာꩻကနျꩻသုံꩻခါလွုမ်ꩻ)။",
+          "မိုက်ခရိုဖုန်း / ငဝ်း (RECORD_AUDIO / MODIFY_AUDIO_SETTINGS): ငဝ်းတွမ်ႏ ဘာႏသာႏပြန်ႏအီတာႏ တွမ်ႏ အငဝ်းထန်ႏဖတ်ပျꩻအီတာႏ (နာꩻကနျꩻသုံꩻခါလွုမ်ꩻ)။",
         ],
       },
       {
@@ -156,6 +162,10 @@ const POLICY_CONTENT: Record<PolicyLang, PolicyContent> = {
     emailButtonLabel: "Email ပသာမည်",
     facebookButtonLabel: "Facebook ဖွင့်မည်",
     copyFacebookLabel: "Copy Facebook",
+    docsTitle: "တရားဝင် Google Docs ကိုယ်ႏရေꩻမူဝါဒ",
+    docsDesc: "Login နွို့တဝ်းဘဲ Google Play Store တွမ်ႏ အွန်လိုင်းကို အချိန်မရွေး ဖွင့်ထွားလꩻဒါႏ မူဝါဒအရန်လင့်ခ်ဒျာႏဩ (ဒီဇင်ဘာ ၂၀၂၆)။",
+    openDocsLabel: "Google Docs ဖွင့်မည်",
+    copyDocsLabel: "Copy Link",
   },
   my: {
     label: "Myanmar",
@@ -175,7 +185,7 @@ const POLICY_CONTENT: Record<PolicyLang, PolicyContent> = {
         icon: "collect",
         title: "၁။ စုဆောင်းသော အချက်အလက်များ",
         body: [
-          "Google အကောင့်ဖြင့် Login ဝင်ရောက်သည့်အခါ သင့် Email လိပ်စာ၊ အမည် (Display Name) နှင့် ပရိုဖိုင်ဓာတ်ပုံတို့ကို အကောင့်အတည်ပြုရန်နှင့် ဒေတာစင့်ခ်လုပ်ရန်အတွက်သာ အသုံးပြုပါသည်။",
+          "Google အကောင့်ဖြင့် Login ဝင်ရောက်သည့်အခါ သင့် Email လိပ်စာ၊ အမည် (Display Name) နှင့် ပရိုဖိုင်ဓာတ်ပုံတို့ကို အကောင့်အတည်ပြုရန်နှင့် ဒေတာချိတ်ဆက်သိမ်းဆည်းရန်အတွက်သာ အသုံးပြုပါသည်။",
           "သင့်ဘာသာပြန်မှတ်တမ်းများကို မြန်ဆန်စွာ ပြန်ကြည့်နိုင်ရန် စက်ထဲတွင် (Local Storage) နှင့် သင့် Cloud အကောင့် (Firebase Firestore) တွင် သိမ်းဆည်းပေးထားပါသည်။",
         ],
       },
@@ -183,7 +193,7 @@ const POLICY_CONTENT: Record<PolicyLang, PolicyContent> = {
         icon: "permissions",
         title: "၂။ ဖုန်းခွင့်ပြုချက်များ (App Permissions)",
         body: [
-          "အင်တာနက် (INTERNET): ဘာသာပြန်လုပ်ဆောင်ရန်၊ Cloud အကောင့် စင့်ခ်လုပ်ရန်နှင့် အက်ပ်လုပ်ဆောင်ချက်များအတွက်။",
+          "အင်တာနက် (INTERNET): ဘာသာပြန်လုပ်ဆောင်ရန်၊ Cloud အကောင့် ချိတ်ဆက်ရန်နှင့် အက်ပ်လုပ်ဆောင်ချက်များအတွက်။",
           "ကင်မရာ (CAMERA): စာသားပါသော ဓာတ်ပုံများကို ရိုက်ကူး၍ ဘာသာပြန်ရန် (အသုံးပြုသူ ကိုယ်တိုင်ဖွင့်သုံးမှသာ)။",
           "မိုက်ခရိုဖုန်းနှင့် အသံ (RECORD_AUDIO / MODIFY_AUDIO_SETTINGS): အသံဖြင့် ဘာသာပြန်ရန်နှင့် အသံထွက်ဖတ်ပြရန် (အသုံးပြုသူ ကိုယ်တိုင်ဖွင့်သုံးမှသာ)။",
         ],
@@ -237,6 +247,10 @@ const POLICY_CONTENT: Record<PolicyLang, PolicyContent> = {
     emailButtonLabel: "Email ပို့မည်",
     facebookButtonLabel: "Facebook ဖွင့်မည်",
     copyFacebookLabel: "Facebook ကူးယူမည်",
+    docsTitle: "တရားဝင် Google Docs မူဝါဒလင့်ခ်",
+    docsDesc: "Login မဝင်ဘဲ Google Play Store နှင့် အွန်လိုင်းမှ အချိန်မရွေး ဖွင့်ကြည့်နိုင်သော အရန် Privacy Policy စာရွက်စာတမ်း (ဒီဇင်ဘာ ၂၀၂၆)။",
+    openDocsLabel: "Google Docs ဖွင့်မည်",
+    copyDocsLabel: "လင့်ခ်ကူးယူမည်",
   },
   en: {
     label: "English",
@@ -318,6 +332,10 @@ const POLICY_CONTENT: Record<PolicyLang, PolicyContent> = {
     emailButtonLabel: "Send Email",
     facebookButtonLabel: "Open Facebook",
     copyFacebookLabel: "Copy Facebook",
+    docsTitle: "Official Privacy Policy (Google Docs)",
+    docsDesc: "Public backup copy of this Privacy Policy for Google Play Store review and direct browser access (Effective December 2026).",
+    openDocsLabel: "Open Google Docs",
+    copyDocsLabel: "Copy Link",
   },
 };
 
@@ -352,6 +370,7 @@ export const PrivacyPolicySection: React.FC<PrivacyPolicySectionProps> = ({
   const [lang, setLang] = useState<PolicyLang>("my");
   const [emailCopied, setEmailCopied] = useState(false);
   const [fbCopied, setFbCopied] = useState(false);
+  const [docsCopied, setDocsCopied] = useState(false);
 
   const content = POLICY_CONTENT[lang];
 
@@ -368,6 +387,14 @@ export const PrivacyPolicySection: React.FC<PrivacyPolicySectionProps> = ({
     if (ok) {
       setFbCopied(true);
       window.setTimeout(() => setFbCopied(false), 1800);
+    }
+  };
+
+  const handleCopyDocs = async () => {
+    const ok = await copyTextToClipboard(PRIVACY_POLICY_DOCS_URL);
+    if (ok) {
+      setDocsCopied(true);
+      window.setTimeout(() => setDocsCopied(false), 1800);
     }
   };
 
@@ -405,6 +432,9 @@ export const PrivacyPolicySection: React.FC<PrivacyPolicySectionProps> = ({
               </p>
               <p className="text-[10px] font-mono-tabular text-emerald-700 dark:text-emerald-400 mt-0.5 break-all">
                 {content.appIdentityLabel}
+              </p>
+              <p className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400 mt-0.5 break-all">
+                {APP_PUBLIC_URL}
               </p>
             </div>
           </div>
@@ -515,6 +545,58 @@ export const PrivacyPolicySection: React.FC<PrivacyPolicySectionProps> = ({
               </a>
             ))}
           </div>
+        </div>
+
+        {/* Official Google Docs Backup Card */}
+        <div className="rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 p-3.5 space-y-2">
+          <div className="space-y-0.5">
+            <h4
+              className={`text-xs font-bold text-emerald-900 dark:text-emerald-200 ${content.scriptClass}`}
+            >
+              {content.docsTitle}
+            </h4>
+            <p
+              className={`text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed ${content.scriptClass}`}
+            >
+              {content.docsDesc}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={PRIVACY_POLICY_DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-sm shadow-emerald-600/20"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span className={content.scriptClass}>{content.openDocsLabel}</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyDocs}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              {docsCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{content.copiedLabel}</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{content.copyDocsLabel}</span>
+                </>
+              )}
+            </button>
+          </div>
+          <a
+            href={PRIVACY_POLICY_DOCS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block text-[10px] font-mono-tabular text-emerald-700 dark:text-emerald-400 hover:underline break-all"
+          >
+            {PRIVACY_POLICY_DOCS_URL}
+          </a>
         </div>
 
         {/* Contact Card */}

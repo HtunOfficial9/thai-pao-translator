@@ -190,7 +190,7 @@ export const UserAccountModal: React.FC<UserAccountModalProps> = ({
                       </p>
                       <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
                         <Sparkles className="w-2.5 h-2.5" />
-                        Cloud စင့်ခ် ဖြစ်နေပါပြီ
+                        Cloud ချိတ်ဆက်ပြီးပါပြီ
                       </span>
                     </div>
                   </div>

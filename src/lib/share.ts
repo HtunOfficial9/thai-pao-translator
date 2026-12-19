@@ -15,6 +15,8 @@ export const APK_RELEASES_URL =
 export const CONTACT_EMAIL = "htunofficial9@gmail.com";
 export const CONTACT_FACEBOOK_URL = "https://www.facebook.com/share/18mTB7wKRS/";
 export const CONTACT_MESSENGER_URL = "https://m.me/HtunOfficial9";
+export const PRIVACY_POLICY_DOCS_URL =
+  "https://docs.google.com/document/d/1S_jH18bDY7efYziRPv6tYGrxwd9eSVGa7Wm06xhbOok/edit?usp=sharing";
 
 export type ShareOutcome = "shared" | "copied" | "unavailable";
 

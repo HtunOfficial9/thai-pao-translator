@@ -32,7 +32,6 @@ import {
   Sun,
   Trash2,
   Type as TypeIcon,
-  Users,
   X,
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
@@ -170,7 +169,7 @@ export default function App() {
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { isInstallable, isInstalled, isIOS, install: installPWA } = usePWAInstall();
   const { isBannerReserved } = useAdMobBanner();
 
@@ -1304,7 +1303,7 @@ export default function App() {
                                 {user.displayName || "Google အသုံးပြုသူ"}
                               </span>
                               <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                                Cloud ဒေတာ စင့်ခ်ပြီး ({cloudHistory.length})
+                                Cloud တွင် သိမ်းဆည်းပြီး ({cloudHistory.length})
                               </span>
                             </div>
                           </div>
@@ -1319,16 +1318,6 @@ export default function App() {
                             အကောင့်
                           </button>
                         </div>
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={handleOpenAdmin}
-                            className="w-full min-h-[34px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
-                          >
-                            <Users className="w-3.5 h-3.5" />
-                            <span>Admin · Login ဝင်သူနှင့် ဒေတာကြည့်မည်</span>
-                          </button>
-                        )}
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -1411,11 +1400,20 @@ export default function App() {
               </div>
 
               <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                  Display & Theme (အလင်းအမှောင်)
-                </p>
+                <div className="px-1 flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    Display &amp; Theme (အလင်းအမှောင်)
+                  </p>
+                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-2 py-0.5 rounded-full whitespace-nowrap">
+                    Active:{" "}
+                    {theme === "system"
+                      ? `System (${resolvedTheme === "dark" ? "Dark" : "Light"})`
+                      : `${theme === "dark" ? "Dark" : "Light"} (Manual)`}
+                  </span>
+                </div>
                 <ThemeDisplayPicker
                   currentTheme={theme}
+                  resolvedTheme={resolvedTheme}
                   onSelectTheme={setTheme}
                   showBrightnessBar={false}
                 />
@@ -1878,7 +1876,7 @@ export default function App() {
                       Google Cloud တွင် လုံခြုံစွာ သိမ်းထားပါသည်
                     </p>
                     <p className="text-[10px] text-emerald-700 dark:text-emerald-300 truncate">
-                      အကောင့်: {user.email} · {cloudHistory.length} ခု စင့်ခ်ပြီး
+                      အကောင့်: {user.email} · {cloudHistory.length} ခု သိမ်းဆည်းပြီး
                     </p>
                   </div>
                 </div>
