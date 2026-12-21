@@ -1,8 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
-import { Check, Copy, Layers, Loader2, MessageCircle, Share2, Sparkles, Square, Volume2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Layers,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Square,
+  Volume2,
+  WifiOff,
+  Clock,
+} from "lucide-react";
 import { postApiJson } from "../lib/api";
+import {
+  classifyErrorKind,
+  FriendlyErrorKind,
+  getLocalizedErrorCopy,
+  getRetryingStatusText,
+  isAbortError,
+  UiErrorLang,
+} from "../lib/retry";
 import {
   APP_PUBLIC_URL,
   canTriggerNativeOrWebShare,
@@ -18,7 +39,12 @@ export interface TranslationOutputProps {
   result: TranslationResult | null;
   isLoading: boolean;
   error: string | null;
+  errorKind?: FriendlyErrorKind | null;
+  uiLang?: UiErrorLang;
+  retryingAttempt?: number | null;
+  onRetry?: () => void;
   allTranslations?: Partial<Record<LangCode, TranslationResult>>;
+  prefetchActiveLangs?: LangCode[];
   onSelectTargetLang?: (lang: LangCode) => void;
   isUnlocked?: boolean;
   onUseExtractedAsSource?: (text: string) => void;
@@ -39,7 +65,12 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
   result,
   isLoading,
   error,
+  errorKind = null,
+  uiLang = "en",
+  retryingAttempt = null,
+  onRetry,
   allTranslations,
+  prefetchActiveLangs = [],
   onSelectTargetLang,
   isUnlocked = false,
   onUseExtractedAsSource,
@@ -51,12 +82,17 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
   const [isFetchingAudio, setIsFetchingAudio] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setCopied(false);
     setCopiedLang(null);
     setShareNote(null);
     setTtsError(null);
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -68,10 +104,14 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       TextToSpeech.stop().catch(() => {});
     }
     setIsSpeaking(false);
+    setIsFetchingAudio(false);
   }, [result, targetLang]);
 
   useEffect(() => {
     return () => {
+      if (ttsAbortRef.current) {
+        ttsAbortRef.current.abort();
+      }
       if (audioRef.current) {
         audioRef.current.pause();
       }
@@ -160,6 +200,12 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       return;
     }
 
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+
     setTtsError(null);
     setIsFetchingAudio(true);
 
@@ -171,8 +217,14 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
           language: targetLang,
           phonetic: result.phonetic,
         },
-        "Unable to generate audio playback."
+        "Unable to generate audio playback.",
+        {
+          signal: controller.signal,
+          maxRetries: 2,
+          retryDelaysMs: [1000, 2500],
+        }
       );
+      if (controller.signal.aborted) return;
 
       const audio = new Audio(`data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`);
       audioRef.current = audio;
@@ -184,6 +236,7 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
       await audio.play();
       setIsSpeaking(true);
     } catch (err) {
+      if (isAbortError(err) || controller.signal.aborted) return;
       if (targetLang === "th") {
         if (Capacitor.isNativePlatform()) {
           try {
@@ -223,11 +276,19 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
           }
         }
       }
-      const msg = err instanceof Error ? err.message : "Speech playback failed.";
-      setTtsError(msg);
+      const kind = classifyErrorKind(err);
+      const localized = getLocalizedErrorCopy(
+        kind,
+        uiLang,
+        err instanceof Error ? err.message : undefined
+      );
+      setTtsError(localized.message);
       setIsSpeaking(false);
     } finally {
-      setIsFetchingAudio(false);
+      if (ttsAbortRef.current === controller) {
+        ttsAbortRef.current = null;
+        setIsFetchingAudio(false);
+      }
     }
   };
 
@@ -374,20 +435,57 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
           )}
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3.5 text-xs sm:text-sm text-rose-900 dark:text-rose-200"
-          >
-            {error}
-          </div>
-        )}
+        {error && !isLoading && (() => {
+          const resolvedKind = errorKind || classifyErrorKind(error);
+          const localized = getLocalizedErrorCopy(resolvedKind, uiLang, error);
+          return (
+            <div
+              role="alert"
+              className="rounded-xl bg-amber-50/90 dark:bg-slate-800/90 border border-amber-200 dark:border-amber-700/60 p-3.5 sm:p-4 text-xs sm:text-sm text-slate-800 dark:text-slate-100 space-y-2.5"
+            >
+              <div className="flex items-start gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                  {resolvedKind === "network" ? (
+                    <WifiOff className="w-4 h-4" />
+                  ) : (
+                    <Clock className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <p className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    {localized.title}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {localized.message}
+                  </p>
+                </div>
+              </div>
+              {onRetry && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={onRetry}
+                    disabled={isLoading}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{localized.retryLabel}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {isLoading ? (
           <div className="py-6 space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Translating into {targetLabel}...</span>
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>
+                {retryingAttempt
+                  ? getRetryingStatusText(uiLang, retryingAttempt)
+                  : `Translating into ${targetLabel}...`}
+              </span>
             </div>
             <div className="space-y-2">
               <div className="h-6 w-4/5 bg-slate-100 dark:bg-slate-800 rounded-md animate-pulse" />
@@ -542,11 +640,15 @@ export const TranslationOutput: React.FC<TranslationOutputProps> = ({
                     <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-2">
                       {item.translatedText}
                     </p>
-                  ) : (
+                  ) : prefetchActiveLangs.includes(lang.code) ? (
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                       <Loader2 className="w-3 h-3 animate-spin text-emerald-500" />
                       <span>Loading...</span>
                     </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Tap to translate
+                    </p>
                   )}
                 </div>
               );

@@ -11,7 +11,9 @@
         "photoURL": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "maxLength": 40 },
         "lastLoginAt": { "type": "string", "maxLength": 40 },
-        "platform": { "type": "string", "enum": ["web", "android"] }
+        "platform": { "type": "string", "enum": ["apk", "web", "android", "capacitor", "twa", "browser", "pwa", "unknown"] },
+        "lastPlatform": { "type": "string", "enum": ["apk", "web", "android", "capacitor", "twa", "browser", "pwa", "unknown"] },
+        "source": { "type": "string", "enum": ["apk", "web", "android", "capacitor", "capacitor-android", "twa", "browser", "pwa", "unknown"] }
       },
       "required": ["uid", "email"]
     },

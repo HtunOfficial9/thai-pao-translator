@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  HelpCircle,
   History,
   Loader2,
   RefreshCw,
@@ -27,7 +28,9 @@ import {
   db,
   handleFirestoreError,
   isOwnerAdmin,
+  normalizePlatformCategory,
   OperationType,
+  PlatformCategory,
 } from "../lib/firebase";
 import { UserAvatar } from "./UserAvatar";
 
@@ -37,7 +40,34 @@ interface AdminUserRecord {
   email: string;
   photoURL: string;
   lastLoginAt: string;
+  lastLoginMs: number;
+  platformCategory: PlatformCategory;
   platform?: string;
+  lastPlatform?: string;
+  source?: string;
+}
+
+function toTimestampMs(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string") {
+    const ms = Date.parse(val);
+    return Number.isNaN(ms) ? 0 : ms;
+  }
+  if (typeof val === "object") {
+    const obj = val as { toMillis?: () => number; seconds?: number };
+    if (typeof obj.toMillis === "function") {
+      try {
+        return obj.toMillis();
+      } catch {
+        return 0;
+      }
+    }
+    if (typeof obj.seconds === "number") {
+      return obj.seconds * 1000;
+    }
+  }
+  return 0;
 }
 
 interface AdminHistoryRecord {
@@ -87,20 +117,33 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
       const countSnap = await getCountFromServer(usersCol);
       setTotalUsers(countSnap.data().count);
 
-      const q = query(usersCol, orderBy("lastLoginAt", "desc"), limit(100));
+      // Avoid orderBy("lastLoginAt") here because Firestore omits docs missing that field.
+      const q = query(usersCol, limit(200));
       const snap = await getDocs(q);
       const list: AdminUserRecord[] = [];
       snap.forEach((docSnap) => {
         const d = docSnap.data();
+        const lastLoginMs = toTimestampMs(d.lastLoginAt) || toTimestampMs(d.createdAt);
+        const lastLoginAt =
+          typeof d.lastLoginAt === "string" && d.lastLoginAt
+            ? d.lastLoginAt
+            : lastLoginMs
+              ? new Date(lastLoginMs).toISOString()
+              : "";
         list.push({
           uid: docSnap.id,
           displayName: d.displayName || "Thai-PaO User",
           email: d.email || "",
           photoURL: d.photoURL || "",
-          lastLoginAt: d.lastLoginAt || "",
-          platform: d.platform || "web",
+          lastLoginAt,
+          lastLoginMs,
+          platformCategory: normalizePlatformCategory(d),
+          platform: typeof d.platform === "string" ? d.platform : undefined,
+          lastPlatform: typeof d.lastPlatform === "string" ? d.lastPlatform : undefined,
+          source: typeof d.source === "string" ? d.source : undefined,
         });
       });
+      list.sort((a, b) => b.lastLoginMs - a.lastLoginMs);
       setUsersList(list);
     } catch (err: any) {
       setError("အသုံးပြုသူ ဒေတာများ ဖတ်ယူရာတွင် အခက်အခဲရှိနေပါသည်။");
@@ -175,10 +218,17 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
     );
   }, [usersList, searchQuery]);
 
-  const androidCount = useMemo(
-    () => usersList.filter((u) => u.platform === "android").length,
-    [usersList]
-  );
+  const platformCounts = useMemo(() => {
+    let apk = 0;
+    let web = 0;
+    let unknown = 0;
+    for (const u of usersList) {
+      if (u.platformCategory === "apk") apk += 1;
+      else if (u.platformCategory === "web") web += 1;
+      else unknown += 1;
+    }
+    return { apk, web, unknown };
+  }, [usersList]);
 
   if (!isOpen || !canAccessAdmin) return null;
 
@@ -290,9 +340,13 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                     <span>APK / Web ခွဲခြားမှု</span>
                   </div>
                   <p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">
-                    APK: {androidCount} · Web:{" "}
-                    {Math.max(0, usersList.length - androidCount)}
+                    APK: {platformCounts.apk} · Web: {platformCounts.web}
                   </p>
+                  {platformCounts.unknown > 0 && (
+                    <p className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                      Unknown / Legacy: {platformCounts.unknown}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -340,15 +394,20 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                             {u.displayName}
                           </span>
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
-                            {u.platform === "android" ? (
+                            {u.platformCategory === "apk" ? (
                               <>
                                 <Smartphone className="w-2.5 h-2.5 text-emerald-600" />
                                 APK
                               </>
-                            ) : (
+                            ) : u.platformCategory === "web" ? (
                               <>
                                 <Globe className="w-2.5 h-2.5 text-blue-500" />
                                 Web
+                              </>
+                            ) : (
+                              <>
+                                <HelpCircle className="w-2.5 h-2.5 text-slate-400" />
+                                Legacy
                               </>
                             )}
                           </span>
@@ -388,7 +447,11 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
                   ဘာသာပြန်မှတ်တမ်း ({userHistory.length})
                 </span>
                 <span className="text-[11px]">
-                  {selectedUser.platform === "android" ? "Android APK" : "Web"}
+                  {selectedUser.platformCategory === "apk"
+                    ? "Android APK"
+                    : selectedUser.platformCategory === "web"
+                      ? "Web"
+                      : "Unknown / Legacy"}
                 </span>
               </div>
 

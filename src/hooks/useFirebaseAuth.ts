@@ -31,6 +31,7 @@ import {
   ADMIN_EMAIL,
   signOutUser,
 } from "../lib/firebase";
+import { withRetryBackoff } from "../lib/retry";
 import { HistoryItem } from "../types/translator";
 
 export function useFirebaseAuth() {
@@ -104,6 +105,14 @@ export function useFirebaseAuth() {
           setUser(null);
           syncedUidRef.current = null;
           setCloudHistory([]);
+        } else if (syncedUidRef.current !== saved.uid) {
+          syncedUidRef.current = saved.uid;
+          syncUserProfileDoc(
+            saved.uid,
+            saved.email,
+            saved.displayName || "Thai-PaO User",
+            saved.photoURL || ""
+          ).catch(() => {});
         }
       }
       setAuthReady(true);
@@ -244,6 +253,7 @@ export function useFirebaseAuth() {
     try {
       await signOutUser();
       clearSavedUserSession();
+      syncedUidRef.current = null;
       setAuthVerifiedAdmin(false);
       setUser(null);
       setCloudHistory([]);
@@ -260,25 +270,29 @@ export function useFirebaseAuth() {
       try {
         setIsSyncing(true);
         const itemRef = doc(db, "users", user.uid, "history", safeId);
-        await setDoc(
-          itemRef,
-          {
-            id: safeId,
-            userId: user.uid,
-            mode: item.mode,
-            sourceLang: item.sourceLang,
-            targetLang: item.targetLang,
-            tone: item.tone,
-            sourceText: (item.result.sourceText || "").slice(0, 2500),
-            detectedLanguage: (item.result.detectedLanguage || "").slice(0, 100),
-            translatedText: (item.result.translatedText || "").slice(0, 6000),
-            phonetic: (item.result.phonetic || "").slice(0, 6000),
-            wordBreakdown: (item.result.wordBreakdown || []).slice(0, 30),
-            culturalNote: (item.result.culturalNote || "").slice(0, 2000),
-            createdAt: item.timestamp || Date.now(),
-            favorite: false,
-          },
-          { merge: true }
+        await withRetryBackoff(
+          () =>
+            setDoc(
+              itemRef,
+              {
+                id: safeId,
+                userId: user.uid,
+                mode: item.mode,
+                sourceLang: item.sourceLang,
+                targetLang: item.targetLang,
+                tone: item.tone,
+                sourceText: (item.result.sourceText || "").slice(0, 2500),
+                detectedLanguage: (item.result.detectedLanguage || "").slice(0, 100),
+                translatedText: (item.result.translatedText || "").slice(0, 6000),
+                phonetic: (item.result.phonetic || "").slice(0, 6000),
+                wordBreakdown: (item.result.wordBreakdown || []).slice(0, 30),
+                culturalNote: (item.result.culturalNote || "").slice(0, 2000),
+                createdAt: item.timestamp || Date.now(),
+                favorite: false,
+              },
+              { merge: true }
+            ),
+          { maxRetries: 2, delaysMs: [1000, 2500] }
         );
       } catch (err) {
         console.warn("saveHistoryToCloud notice:", err);
@@ -294,7 +308,10 @@ export function useFirebaseAuth() {
       if (!user) return;
       try {
         const itemRef = doc(db, "users", user.uid, "history", id);
-        await deleteDoc(itemRef);
+        await withRetryBackoff(() => deleteDoc(itemRef), {
+          maxRetries: 2,
+          delaysMs: [1000, 2500],
+        });
       } catch (err) {
         console.warn("deleteHistoryFromCloud notice:", err);
       }
@@ -306,7 +323,10 @@ export function useFirebaseAuth() {
     if (!user) return;
     try {
       const historyCol = collection(db, "users", user.uid, "history");
-      const snap = await getDocs(query(historyCol, limit(100)));
+      const snap = await withRetryBackoff(
+        () => getDocs(query(historyCol, limit(100))),
+        { maxRetries: 2, delaysMs: [1000, 2500] }
+      );
       const promises = snap.docs.map((d) => deleteDoc(d.ref));
       await Promise.all(promises);
     } catch (err) {

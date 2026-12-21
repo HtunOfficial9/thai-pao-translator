@@ -53,7 +53,13 @@ import { showNativeRewardedAd } from "./lib/admob";
 import { useFirebaseAuth } from "./hooks/useFirebaseAuth";
 import { usePWAInstall } from "./hooks/usePWAInstall";
 import { ThemeMode, useTheme } from "./hooks/useTheme";
-import { apiUrl, postApiJson } from "./lib/api";
+import { postApiJson } from "./lib/api";
+import {
+  classifyErrorKind,
+  FriendlyErrorKind,
+  isAbortError,
+  resolveUiErrorLang,
+} from "./lib/retry";
 import {
   APK_DOWNLOAD_URL,
   APP_PUBLIC_URL,
@@ -160,6 +166,9 @@ export default function App() {
   const [result, setResult] = useState<TranslationResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<FriendlyErrorKind | null>(null);
+  const [retryingAttempt, setRetryingAttempt] = useState<number | null>(null);
+  const [prefetchActiveLangs, setPrefetchActiveLangs] = useState<LangCode[]>([]);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const [apkCopied, setApkCopied] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
@@ -211,6 +220,16 @@ export default function App() {
   const unlockedInputsRef = useRef<Set<string>>(new Set());
   const [translationsMap, setTranslationsMap] = useState<Partial<Record<LangCode, TranslationResult>>>({});
   const isAdRequestingRef = useRef<boolean>(false);
+  const isRequestInFlightRef = useRef<boolean>(false);
+  const activeRequestRef = useRef<AbortController | null>(null);
+  const prefetchAbortRef = useRef<AbortController | null>(null);
+  const requestGenRef = useRef<number>(0);
+  const lastRequestRef = useRef<
+    | { kind: "text"; text: string; srcLang: LangCode; tgtLang: LangCode; tone: ToneMode }
+    | { kind: "image"; imageBase64: string; mimeType: string }
+    | { kind: "voice"; audioBase64: string; mimeType: string }
+    | null
+  >(null);
 
   useEffect(() => {
     try {
@@ -323,13 +342,18 @@ export default function App() {
     }
   }, [history]);
 
+  // Cancel any in-flight API calls cleanly on unmount; avoid eager background API calls on page load.
   useEffect(() => {
-    fetch(apiUrl("/api/health")).catch(() => {});
-    if (IS_NATIVE_ANDROID) {
-      checkForAppUpdate(false)
-        .then((res) => setUpdateInfo(res))
-        .catch(() => {});
-    }
+    return () => {
+      if (activeRequestRef.current) {
+        activeRequestRef.current.abort();
+        activeRequestRef.current = null;
+      }
+      if (prefetchAbortRef.current) {
+        prefetchAbortRef.current.abort();
+        prefetchAbortRef.current = null;
+      }
+    };
   }, []);
 
   const recordHistory = (
@@ -467,15 +491,32 @@ export default function App() {
     });
   };
 
+  const cancelPendingRequests = () => {
+    if (activeRequestRef.current) {
+      activeRequestRef.current.abort();
+      activeRequestRef.current = null;
+    }
+    if (prefetchAbortRef.current) {
+      prefetchAbortRef.current.abort();
+      prefetchAbortRef.current = null;
+    }
+    setPrefetchActiveLangs([]);
+  };
+
   const runTextTranslation = async (
     textToTranslate: string,
     srcLang: LangCode = sourceLang,
     tgtLang: LangCode = targetLang,
     selectedTone: ToneMode = tone
   ) => {
+    if (isRequestInFlightRef.current || isAdRequestingRef.current) {
+      return;
+    }
+
     const trimmed = textToTranslate.trim();
     if (!trimmed) {
       setError("Please enter text to translate.");
+      setErrorKind("general");
       return;
     }
 
@@ -486,31 +527,45 @@ export default function App() {
     if (!isUnlocked) {
       const earnedReward = await requireRewardedAd(normalizedKey);
       if (!earnedReward) {
-        // User closed or skipped early without completing reward!
-        // Do not unlock translations
         setResult(null);
         setTranslationsMap({});
         return;
       }
     }
 
+    cancelPendingRequests();
+    const gen = ++requestGenRef.current;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    isRequestInFlightRef.current = true;
+    lastRequestRef.current = {
+      kind: "text",
+      text: trimmed,
+      srcLang,
+      tgtLang,
+      tone: selectedTone,
+    };
+
     setIsLoading(true);
+    setRetryingAttempt(null);
     setError(null);
+    setErrorKind(null);
 
     // Check primary target language cache
     const primaryCacheKey = `${tgtLang}:${selectedTone}:${trimmed}`;
     const cachedPrimary = getCachedTranslation(primaryCacheKey);
 
-    if (cachedPrimary) {
-      setError(null);
-      setResult(cachedPrimary);
-      setTranslationsMap((prev) => ({
-        ...prev,
-        [tgtLang]: cachedPrimary,
-      }));
-      recordHistory("text", cachedPrimary, srcLang, tgtLang, selectedTone);
-    } else {
-      try {
+    let succeeded = false;
+    try {
+      if (cachedPrimary) {
+        setResult(cachedPrimary);
+        setTranslationsMap((prev) => ({
+          ...prev,
+          [tgtLang]: cachedPrimary,
+        }));
+        recordHistory("text", cachedPrimary, srcLang, tgtLang, selectedTone);
+        succeeded = true;
+      } else {
         const typed = await postApiJson<TranslationResult>(
           "/api/translate-text",
           {
@@ -519,8 +574,19 @@ export default function App() {
             targetLang: tgtLang,
             tone: selectedTone,
           },
-          "Translation request failed."
+          "Translation request failed.",
+          {
+            signal: controller.signal,
+            maxRetries: 2,
+            retryDelaysMs: [1000, 2500],
+            onRetry: (attempt) => {
+              if (gen === requestGenRef.current) {
+                setRetryingAttempt(attempt);
+              }
+            },
+          }
         );
+        if (gen !== requestGenRef.current) return;
         saveCachedTranslation(primaryCacheKey, typed);
         setResult(typed);
         setTranslationsMap((prev) => ({
@@ -528,19 +594,32 @@ export default function App() {
           [tgtLang]: typed,
         }));
         recordHistory("text", typed, srcLang, tgtLang, selectedTone);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unable to complete translation.");
+        succeeded = true;
+      }
+    } catch (err) {
+      if (isAbortError(err) || gen !== requestGenRef.current) return;
+      setErrorKind(classifyErrorKind(err));
+      setError(err instanceof Error ? err.message : "Unable to complete translation.");
+    } finally {
+      if (gen === requestGenRef.current) {
+        activeRequestRef.current = null;
+        isRequestInFlightRef.current = false;
+        setRetryingAttempt(null);
         setIsLoading(false);
-        return;
       }
     }
-    setIsLoading(false);
 
-    // In background, fetch the remaining target languages across the 4 languages:
+    if (!succeeded || gen !== requestGenRef.current) return;
+
+    // Sequentially prefetch remaining languages (1 at a time with gentle spacing)
+    // to prevent 3x parallel request bursts that can cause HTTP 503 errors.
     const allFourLangs: LangCode[] = ["pao", "th", "my", "shn"];
     const otherLangs = allFourLangs.filter((l) => l !== tgtLang && l !== srcLang);
+    const prefetchController = new AbortController();
+    prefetchAbortRef.current = prefetchController;
 
     for (const otherLang of otherLangs) {
+      if (gen !== requestGenRef.current || prefetchController.signal.aborted) break;
       const otherKey = `${otherLang}:${selectedTone}:${trimmed}`;
       const cachedOther = getCachedTranslation(otherKey);
       if (cachedOther) {
@@ -548,8 +627,16 @@ export default function App() {
           ...prev,
           [otherLang]: cachedOther,
         }));
-      } else {
-        postApiJson<TranslationResult>(
+        continue;
+      }
+
+      setPrefetchActiveLangs((prev) =>
+        prev.includes(otherLang) ? prev : [...prev, otherLang]
+      );
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (gen !== requestGenRef.current || prefetchController.signal.aborted) break;
+        const res = await postApiJson<TranslationResult>(
           "/api/translate-text",
           {
             text: trimmed,
@@ -557,23 +644,38 @@ export default function App() {
             targetLang: otherLang,
             tone: selectedTone,
           },
-          "Silent prefetch"
-        )
-          .then((res) => {
-            saveCachedTranslation(otherKey, res);
-            setTranslationsMap((prev) => ({
-              ...prev,
-              [otherLang]: res,
-            }));
-          })
-          .catch(() => {
-            // Silently ignore prefetch errors
-          });
+          "Silent prefetch",
+          {
+            signal: prefetchController.signal,
+            maxRetries: 0,
+            timeoutMs: 25000,
+          }
+        );
+        if (gen !== requestGenRef.current || prefetchController.signal.aborted) break;
+        saveCachedTranslation(otherKey, res);
+        setTranslationsMap((prev) => ({
+          ...prev,
+          [otherLang]: res,
+        }));
+      } catch {
+        // Silently ignore background prefetch errors without retrying or alarming user
+      } finally {
+        if (gen === requestGenRef.current) {
+          setPrefetchActiveLangs((prev) => prev.filter((l) => l !== otherLang));
+        }
       }
+    }
+
+    if (prefetchAbortRef.current === prefetchController) {
+      prefetchAbortRef.current = null;
     }
   };
 
   const handleTranslateImage = async (imageBase64: string, mimeType: string) => {
+    if (isRequestInFlightRef.current || isAdRequestingRef.current) {
+      return;
+    }
+
     const imageToken = `img_${imageBase64.slice(0, 32)}_${imageBase64.length}`;
     const earnedReward = await requireRewardedAd(imageToken);
     if (!earnedReward) {
@@ -582,8 +684,17 @@ export default function App() {
       return;
     }
 
+    cancelPendingRequests();
+    const gen = ++requestGenRef.current;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    isRequestInFlightRef.current = true;
+    lastRequestRef.current = { kind: "image", imageBase64, mimeType };
+
     setIsLoading(true);
+    setRetryingAttempt(null);
     setError(null);
+    setErrorKind(null);
 
     try {
       const typed = await postApiJson<TranslationResult>(
@@ -594,8 +705,19 @@ export default function App() {
           targetLang,
           tone,
         },
-        "Image translation failed."
+        "Image translation failed.",
+        {
+          signal: controller.signal,
+          maxRetries: 2,
+          retryDelaysMs: [1000, 2500],
+          onRetry: (attempt) => {
+            if (gen === requestGenRef.current) {
+              setRetryingAttempt(attempt);
+            }
+          },
+        }
       );
+      if (gen !== requestGenRef.current) return;
       setResult(typed);
       setTranslationsMap({ [targetLang]: typed });
       recordHistory("image", typed, sourceLang, targetLang, tone);
@@ -604,13 +726,24 @@ export default function App() {
         unlockedInputsRef.current.add(typed.sourceText.trim().toLowerCase());
       }
     } catch (err) {
+      if (isAbortError(err) || gen !== requestGenRef.current) return;
+      setErrorKind(classifyErrorKind(err));
       setError(err instanceof Error ? err.message : "Unable to translate image.");
     } finally {
-      setIsLoading(false);
+      if (gen === requestGenRef.current) {
+        activeRequestRef.current = null;
+        isRequestInFlightRef.current = false;
+        setRetryingAttempt(null);
+        setIsLoading(false);
+      }
     }
   };
 
   const handleTranslateVoice = async (audioBase64: string, mimeType: string) => {
+    if (isRequestInFlightRef.current || isAdRequestingRef.current) {
+      return;
+    }
+
     const voiceToken = `voice_${audioBase64.slice(0, 32)}_${audioBase64.length}`;
     const earnedReward = await requireRewardedAd(voiceToken);
     if (!earnedReward) {
@@ -619,8 +752,17 @@ export default function App() {
       return;
     }
 
+    cancelPendingRequests();
+    const gen = ++requestGenRef.current;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    isRequestInFlightRef.current = true;
+    lastRequestRef.current = { kind: "voice", audioBase64, mimeType };
+
     setIsLoading(true);
+    setRetryingAttempt(null);
     setError(null);
+    setErrorKind(null);
 
     try {
       const typed = await postApiJson<TranslationResult>(
@@ -632,8 +774,19 @@ export default function App() {
           targetLang,
           tone,
         },
-        "Voice translation failed."
+        "Voice translation failed.",
+        {
+          signal: controller.signal,
+          maxRetries: 2,
+          retryDelaysMs: [1000, 2500],
+          onRetry: (attempt) => {
+            if (gen === requestGenRef.current) {
+              setRetryingAttempt(attempt);
+            }
+          },
+        }
       );
+      if (gen !== requestGenRef.current) return;
       setResult(typed);
       setTranslationsMap({ [targetLang]: typed });
       recordHistory("voice", typed, sourceLang, targetLang === "th" ? "th" : "pao", tone);
@@ -642,9 +795,34 @@ export default function App() {
         unlockedInputsRef.current.add(typed.sourceText.trim().toLowerCase());
       }
     } catch (err) {
+      if (isAbortError(err) || gen !== requestGenRef.current) return;
+      setErrorKind(classifyErrorKind(err));
       setError(err instanceof Error ? err.message : "Unable to translate voice recording.");
     } finally {
-      setIsLoading(false);
+      if (gen === requestGenRef.current) {
+        activeRequestRef.current = null;
+        isRequestInFlightRef.current = false;
+        setRetryingAttempt(null);
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const handleRetryLastRequest = () => {
+    if (isRequestInFlightRef.current || isAdRequestingRef.current) return;
+    const last = lastRequestRef.current;
+    if (!last) {
+      if (mode === "text" && sourceText.trim()) {
+        runTextTranslation(sourceText, sourceLang, targetLang, tone);
+      }
+      return;
+    }
+    if (last.kind === "text") {
+      runTextTranslation(last.text, last.srcLang, last.tgtLang, last.tone);
+    } else if (last.kind === "image") {
+      handleTranslateImage(last.imageBase64, last.mimeType);
+    } else if (last.kind === "voice") {
+      handleTranslateVoice(last.audioBase64, last.mimeType);
     }
   };
 
@@ -1614,11 +1792,12 @@ export default function App() {
                       <button
                         key={sample.label}
                         type="button"
+                        disabled={isLoading || isAdLoading}
                         onClick={() => {
                           setSourceText(sample.text);
                           runTextTranslation(sample.text);
                         }}
-                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:text-emerald-700 dark:hover:text-emerald-300 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-50 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap shrink-0"
                       >
                         {sample.label}
                       </button>
@@ -1705,7 +1884,12 @@ export default function App() {
               result={result}
               isLoading={isLoading}
               error={error}
+              errorKind={errorKind}
+              uiLang={resolveUiErrorLang(targetLang, sourceLang)}
+              retryingAttempt={retryingAttempt}
+              onRetry={handleRetryLastRequest}
               allTranslations={translationsMap}
+              prefetchActiveLangs={prefetchActiveLangs}
               onSelectTargetLang={handleSelectOutputLang}
               isUnlocked={isCurrentInputUnlocked}
               onUseExtractedAsSource={handleUseExtractedAsSource}

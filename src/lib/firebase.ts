@@ -16,6 +16,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
+import { withRetryBackoff } from "./retry";
 import { APP_PUBLIC_URL } from "./share";
 
 export const ADMIN_EMAIL = "htunofficial9@gmail.com";
@@ -124,6 +125,140 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export type PlatformCategory = "apk" | "web" | "unknown";
+export type PlatformValue = "apk" | "web";
+
+export interface PlatformMetadataInput {
+  platform?: unknown;
+  lastPlatform?: unknown;
+  source?: unknown;
+  device?: unknown;
+  userAgent?: unknown;
+  loginMethod?: unknown;
+  loginSource?: unknown;
+  client?: unknown;
+  appPlatform?: unknown;
+  os?: unknown;
+}
+
+export function normalizePlatformCategory(
+  input?: string | PlatformMetadataInput | null
+): PlatformCategory {
+  if (!input) return "unknown";
+
+  const classifyToken = (raw: unknown): PlatformCategory | null => {
+    if (typeof raw !== "string") return null;
+    const v = raw.trim().toLowerCase();
+    if (!v) return null;
+    if (
+      v === "apk" ||
+      v === "android" ||
+      v === "capacitor" ||
+      v === "capacitor-android" ||
+      v === "twa" ||
+      v === "native" ||
+      v === "android-apk" ||
+      v === "android_apk"
+    ) {
+      return "apk";
+    }
+    if (
+      v === "web" ||
+      v === "browser" ||
+      v === "pwa" ||
+      v === "desktop" ||
+      v === "mobile-web" ||
+      v === "mobile_web"
+    ) {
+      return "web";
+    }
+    return null;
+  };
+
+  if (typeof input === "string") {
+    return classifyToken(input) ?? "unknown";
+  }
+
+  // Prefer explicit platform/source fields first
+  for (const candidate of [
+    input.lastPlatform,
+    input.platform,
+    input.source,
+    input.appPlatform,
+    input.client,
+    input.loginSource,
+  ]) {
+    const matched = classifyToken(candidate);
+    if (matched) return matched;
+  }
+
+  // Fallback: infer from device / user-agent / login metadata if present
+  const metaText = [
+    input.device,
+    input.userAgent,
+    input.loginMethod,
+    input.source,
+    input.os,
+  ]
+    .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+    .join(" ")
+    .toLowerCase();
+
+  if (metaText) {
+    if (
+      metaText.includes("capacitor") ||
+      metaText.includes("com.pao.thaipao.translator") ||
+      metaText.includes("android apk") ||
+      metaText.includes("; wv)") ||
+      metaText.includes("twa")
+    ) {
+      return "apk";
+    }
+    if (
+      metaText.includes("mozilla/") ||
+      metaText.includes("chrome/") ||
+      metaText.includes("safari/") ||
+      metaText.includes("firefox/") ||
+      metaText.includes("edg/") ||
+      metaText.includes("browser") ||
+      metaText.includes("pwa")
+    ) {
+      return "web";
+    }
+  }
+
+  return "unknown";
+}
+
+export function detectClientPlatform(): {
+  platform: PlatformValue;
+  lastPlatform: PlatformValue;
+  source: "capacitor-android" | "pwa" | "browser";
+} {
+  if (Capacitor.isNativePlatform()) {
+    return {
+      platform: "apk",
+      lastPlatform: "apk",
+      source: "capacitor-android",
+    };
+  }
+  let isStandalonePwa = false;
+  try {
+    isStandalonePwa =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(display-mode: standalone)").matches === true ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+          true);
+  } catch {
+    isStandalonePwa = false;
+  }
+  return {
+    platform: "web",
+    lastPlatform: "web",
+    source: isStandalonePwa ? "pwa" : "browser",
+  };
+}
+
 export async function syncUserProfileDoc(
   uid: string,
   email: string,
@@ -131,22 +266,28 @@ export async function syncUserProfileDoc(
   photoURL = ""
 ): Promise<void> {
   const userRef = doc(db, "users", uid);
+  const { platform, lastPlatform, source } = detectClientPlatform();
   const payload = {
     uid: uid.slice(0, 128),
     displayName: (displayName || "Thai-PaO User").slice(0, 100),
     email: (email || "").slice(0, 150),
     photoURL: (photoURL || "").slice(0, 500),
     lastLoginAt: new Date().toISOString().slice(0, 40),
-    platform: Capacitor.isNativePlatform() ? "android" : "web",
+    platform,
+    lastPlatform,
+    source,
   };
   try {
-    // 3.5s timeout race so slow Firestore connection never blocks
-    await Promise.race([
-      setDoc(userRef, payload, { merge: true }),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Profile sync timeout")), 3500)
-      ),
-    ]);
+    await withRetryBackoff(
+      () =>
+        Promise.race([
+          setDoc(userRef, payload, { merge: true }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Profile sync timeout")), 4500)
+          ),
+        ]),
+      { maxRetries: 2, delaysMs: [1000, 2500] }
+    );
   } catch (err) {
     console.warn("Failed to sync profile doc:", err);
   }
